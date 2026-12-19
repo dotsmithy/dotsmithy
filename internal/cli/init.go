@@ -27,6 +27,7 @@ func newInitCmd() *cobra.Command {
 	var profile string
 	var remote string
 	var contentDir string
+	var branch string
 	var backup bool
 
 	cmd := &cobra.Command{
@@ -36,6 +37,11 @@ func newInitCmd() *cobra.Command {
 		Long: `init deja una máquina lista: elige el perfil, consigue tu repo de contenido
 (clonándolo desde --remote por SSH, o usando el de --content si ya lo tienes en
 local), guarda el estado local y aplica todo (link).
+
+Por defecto clona la rama principal del repo. Con --branch eliges otra (por
+ejemplo, para probar en una máquina cambios del contenido que aún no has
+mezclado). El contenido se queda en esa rama, y los update siguientes traen los
+cambios de esa misma rama.
 
 Para clonar necesita git (y, por SSH, el cliente SSH): si no los tienes, como
 pasa en una Fedora recién instalada, te los instala con dnf antes de clonar.
@@ -53,6 +59,9 @@ cosa, ves el error tal cual lo da git.`,
 			}
 			if remote != "" && contentDir != "" {
 				return fmt.Errorf("usa --remote o --content, no los dos a la vez")
+			}
+			if branch != "" && remote == "" {
+				return fmt.Errorf("--branch solo vale al clonar con --remote; con --content usas el repo tal cual está, cámbiale tú la rama")
 			}
 
 			// 1) Conseguir el contenido.
@@ -73,7 +82,7 @@ cosa, ves el error tal cual lo da git.`,
 						if err := ensureTools(toolsForRemote(remote), true); err != nil {
 							return err
 						}
-						fmt.Printf("dry-run: clonaría %s en %s\n", remote, dest)
+						fmt.Printf("dry-run: clonaría %s en %s\n", describeRemote(remote, branch), dest)
 						fmt.Printf("dry-run: guardaría el estado (perfil %q, contenido en %s)\n", profile, dest)
 						fmt.Println("dry-run: sin el contenido no puedo previsualizar link/paquetes/hooks; clónalo o usa --content para ver el plan completo.")
 						return nil
@@ -97,10 +106,10 @@ cosa, ves el error tal cual lo da git.`,
 							return err
 						}
 					}
-					if err := cloneOrReuse(remote, dest); err != nil {
+					if err := cloneOrReuse(remote, branch, dest); err != nil {
 						var ce *cloneError
 						if willClone && isSSHRemote(remote) && errors.As(err, &ce) && ce.accessDenied() {
-							guideSSHKey(remote, pubKey)
+							guideSSHKey(remote, branch, pubKey)
 							return fmt.Errorf("no he podido clonar por SSH (arriba tienes cómo arreglarlo)")
 						}
 						return err
@@ -164,6 +173,7 @@ cosa, ves el error tal cual lo da git.`,
 	cmd.Flags().StringVar(&profile, "profile", "", "perfil de máquina a instalar (ej. laptop)")
 	cmd.Flags().StringVar(&remote, "remote", "", "URL (SSH) del repo de contenido a clonar")
 	cmd.Flags().StringVar(&contentDir, "content", "", "ruta a un repo de contenido ya presente en local (alternativa a --remote)")
+	cmd.Flags().StringVar(&branch, "branch", "", "rama del repo de contenido a clonar (por defecto, la principal del repo)")
 	cmd.Flags().BoolVar(&backup, "backup", false, "si hay ficheros reales donde irían symlinks, respáldalos (.dots-bak) y enlaza")
 	return cmd
 }
@@ -188,13 +198,29 @@ func isGitRepo(dir string) bool {
 	return err == nil
 }
 
-// cloneOrReuse clona el contenido en dest, o lo reutiliza si ya hay un repo ahí
-// (idempotente). Si en dest hay algo que no es un repo git, aborta.
-func cloneOrReuse(remote, dest string) error {
+// describeRemote devuelve el remoto tal cual o, si se pide una rama, con ella
+// detrás (para los mensajes).
+func describeRemote(remote, branch string) string {
+	if branch == "" {
+		return remote
+	}
+	return fmt.Sprintf("%s (rama %s)", remote, branch)
+}
+
+// cloneOrReuse clona el contenido en dest (en la rama branch, o en la principal
+// del repo si va vacía), o lo reutiliza si ya hay un repo ahí (idempotente). Al
+// reutilizar no cambia de rama: si se pidió otra, avisa. Si en dest hay algo que
+// no es un repo git, aborta.
+func cloneOrReuse(remote, branch, dest string) error {
 	if _, err := os.Stat(dest); err == nil {
 		// dest existe: ¿es ya un repo git?
 		if isGitRepo(dest) {
 			fmt.Printf("ya tienes el contenido en %s, lo reutilizo (no clono otra vez)\n", dest)
+			if branch != "" {
+				if current := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); current != branch {
+					fmt.Printf("aviso: has pedido la rama %s, pero el contenido está en %s y no la cambio; si quieres otra, cámbiala tú con git.\n", branch, current)
+				}
+			}
 			return nil
 		}
 		return fmt.Errorf("en %s hay algo que no es un repo de contenido; quítalo o usa otra ruta", dest)
@@ -205,11 +231,16 @@ func cloneOrReuse(remote, dest string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return fmt.Errorf("no he podido crear el directorio para el contenido: %w", err)
 	}
-	fmt.Printf("clonando el contenido desde %s …\n", remote)
+	fmt.Printf("clonando el contenido desde %s …\n", describeRemote(remote, branch))
+	args := []string{"clone"}
+	if branch != "" {
+		args = append(args, "--branch", branch)
+	}
+	args = append(args, remote, dest)
 	// La salida de git va a la terminal tal cual (ahí ves el motivo real si
 	// falla) y, además, guardamos su stderr para saber si el fallo es de permisos.
 	var stderr bytes.Buffer
-	cmd := exec.Command("git", "clone", remote, dest)
+	cmd := exec.Command("git", args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
 	if err := cmd.Run(); err != nil {

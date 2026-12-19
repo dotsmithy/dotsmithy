@@ -130,7 +130,7 @@ func ensureKnownHost(host string) {
 
 // guideSSHKey se llama cuando el clone por SSH falla: lo más probable es que la
 // clave no esté registrada en GitHub. Imprime la clave pública y cómo añadirla.
-func guideSSHKey(remote, pubKey string) {
+func guideSSHKey(remote, branch, pubKey string) {
 	fmt.Println()
 	fmt.Println("No he podido clonar por SSH. Lo más habitual: tu clave aún no está en GitHub (o no tiene acceso al repo).")
 	if pubKey != "" {
@@ -142,5 +142,9 @@ func guideSSHKey(remote, pubKey string) {
 		}
 	}
 	fmt.Println("Añádela en GitHub: https://github.com/settings/ssh/new (pega la clave y guarda).")
-	fmt.Printf("Luego reejecuta:  dots init --profile <perfil> --remote %s\n", remote)
+	again := "dots init --profile <perfil> --remote " + remote
+	if branch != "" {
+		again += " --branch " + branch
+	}
+	fmt.Printf("Luego reejecuta:  %s\n", again)
 }
