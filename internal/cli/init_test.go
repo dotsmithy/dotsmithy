@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -120,5 +122,24 @@ func TestCloneOrReuseChocaConDirNoRepo(t *testing.T) {
 	}
 	if err := cloneOrReuse("git@github.com:x/y.git", dest); err == nil {
 		t.Error("esperaba error por dir no-repo en medio")
+	}
+}
+
+func TestCloneOrReuseDevuelveElErrorDeGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no hay git; salto")
+	}
+	dest := filepath.Join(t.TempDir(), "content")
+	// Un remoto local que no existe: git falla, y no es un problema de permisos.
+	err := cloneOrReuse(filepath.Join(t.TempDir(), "no-existe"), dest)
+	var ce *cloneError
+	if !errors.As(err, &ce) {
+		t.Fatalf("esperaba un cloneError, tengo %v", err)
+	}
+	if ce.stderr == "" {
+		t.Error("debería guardar lo que git escribió en stderr")
+	}
+	if ce.accessDenied() {
+		t.Error("un remoto inexistente no es un problema de permisos")
 	}
 }

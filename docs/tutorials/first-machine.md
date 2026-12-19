@@ -85,6 +85,9 @@ Ahora le dices a `dots` de dónde sale tu contenido y qué perfil es esta máqui
 dots init --remote git@github.com:<tu-usuario>/mis-dots.git --profile laptop
 ```
 
+Para clonar hace falta `git`, que una Fedora recién instalada no siempre trae: si
+no lo tienes, `dots` te lo instala antes (te pedirá la contraseña de `sudo`).
+
 Como tu repo es privado, `dots` lo clona por SSH. Si esta máquina aún no tiene
 clave SSH, `dots` te crea una y te la enseña. Añádela en GitHub (**Settings** →
 **SSH and GPG keys** → **New SSH key**), vuelve a lanzar el mismo comando y esta

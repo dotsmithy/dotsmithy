@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -15,9 +19,10 @@ import (
 // contenido (clonándolo o usando uno local), guarda el estado local y aplica
 // todo por primera vez (link). Es el comando al que cede el control el shim.
 //
-// Para clonar por SSH en una máquina limpia, init prepara el terreno: confía en
-// el host (known_hosts) y genera una clave ed25519 si no hay ninguna. Registrar
-// esa clave en GitHub es manual: si el clone falla, init la enseña y guía.
+// Para clonar en una máquina limpia, init prepara el terreno: instala git (y el
+// cliente SSH) si faltan y, por SSH, confía en el host (known_hosts) y genera una
+// clave ed25519 si no hay ninguna. Registrar esa clave en GitHub es manual: si el
+// clone falla por permisos, init la enseña y guía.
 func newInitCmd() *cobra.Command {
 	var profile string
 	var remote string
@@ -32,9 +37,13 @@ func newInitCmd() *cobra.Command {
 (clonándolo desde --remote por SSH, o usando el de --content si ya lo tienes en
 local), guarda el estado local y aplica todo (link).
 
+Para clonar necesita git (y, por SSH, el cliente SSH): si no los tienes, como
+pasa en una Fedora recién instalada, te los instala con dnf antes de clonar.
+
 Si clonas por SSH y no tienes clave, init te genera una (ed25519) y confía en el
 host; solo tienes que registrar esa clave en GitHub y reejecutar. Si el clone
-falla por permisos, te enseña la clave pública y cómo añadirla.`,
+falla por permisos, te enseña la clave pública y cómo añadirla. Si falla por otra
+cosa, ves el error tal cual lo da git.`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if profile == "" {
 				return fmt.Errorf("necesito el perfil de máquina: pásalo con --profile <nombre>")
@@ -61,25 +70,36 @@ falla por permisos, te enseña la clave pública y cómo añadirla.`,
 						fmt.Printf("dry-run: reutilizaría el contenido ya clonado en %s\n", dest)
 						contentDir = dest
 					} else {
+						if err := ensureTools(toolsForRemote(remote), true); err != nil {
+							return err
+						}
 						fmt.Printf("dry-run: clonaría %s en %s\n", remote, dest)
 						fmt.Printf("dry-run: guardaría el estado (perfil %q, contenido en %s)\n", profile, dest)
 						fmt.Println("dry-run: sin el contenido no puedo previsualizar link/paquetes/hooks; clónalo o usa --content para ver el plan completo.")
 						return nil
 					}
 				} else {
-					// Si vamos a clonar de verdad (el destino aún no existe) y es
-					// por SSH, preparamos el terreno: confiar en el host y tener
-					// clave. Si el clone falla luego, guiamos para registrarla.
+					// Si vamos a clonar de verdad (el destino aún no existe),
+					// preparamos el terreno: las herramientas para clonar (git y,
+					// si es por SSH, el cliente SSH) y, por SSH, confiar en el host
+					// y tener clave. Si el clone falla por permisos, guiamos para
+					// registrar la clave.
 					_, statErr := os.Stat(dest)
 					willClone := os.IsNotExist(statErr)
 					var pubKey string
+					if willClone {
+						if err := ensureTools(toolsForRemote(remote), false); err != nil {
+							return err
+						}
+					}
 					if willClone && isSSHRemote(remote) {
 						if pubKey, err = prepareSSH(remote); err != nil {
 							return err
 						}
 					}
 					if err := cloneOrReuse(remote, dest); err != nil {
-						if willClone && isSSHRemote(remote) {
+						var ce *cloneError
+						if willClone && isSSHRemote(remote) && errors.As(err, &ce) && ce.accessDenied() {
 							guideSSHKey(remote, pubKey)
 							return fmt.Errorf("no he podido clonar por SSH (arriba tienes cómo arreglarlo)")
 						}
@@ -186,11 +206,43 @@ func cloneOrReuse(remote, dest string) error {
 		return fmt.Errorf("no he podido crear el directorio para el contenido: %w", err)
 	}
 	fmt.Printf("clonando el contenido desde %s …\n", remote)
+	// La salida de git va a la terminal tal cual (ahí ves el motivo real si
+	// falla) y, además, guardamos su stderr para saber si el fallo es de permisos.
+	var stderr bytes.Buffer
 	cmd := exec.Command("git", "clone", remote, dest)
 	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("no he podido clonar %q. ¿Tu clave SSH está registrada en GitHub y tiene acceso al repo? Detalle: %w", remote, err)
+		return &cloneError{remote: remote, stderr: stderr.String(), err: err}
 	}
 	return nil
+}
+
+// cloneError es el fallo de un git clone, con lo que git escribió en stderr para
+// poder distinguir un problema de permisos de cualquier otro (red, URL mal...).
+type cloneError struct {
+	remote string
+	stderr string
+	err    error
+}
+
+func (e *cloneError) Error() string {
+	return fmt.Sprintf("no he podido clonar %q (arriba tienes lo que ha dicho git): %v", e.remote, e.err)
+}
+
+func (e *cloneError) Unwrap() error { return e.err }
+
+// accessDenied indica si el clone falló porque el servidor no acepta la clave o
+// la cuenta no tiene acceso al repo. Se miran los mensajes de ssh y de GitHub,
+// que no se traducen: los de git sí, según el idioma del sistema.
+func (e *cloneError) accessDenied() bool {
+	for _, marker := range []string{
+		"Permission denied (publickey", // ssh: ninguna clave aceptada
+		"Repository not found",         // GitHub: la cuenta de la clave no ve el repo
+	} {
+		if strings.Contains(e.stderr, marker) {
+			return true
+		}
+	}
+	return false
 }
