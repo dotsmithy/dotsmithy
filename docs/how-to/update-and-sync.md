@@ -77,6 +77,23 @@ Y para ver qué symlinks cambiarían:
 dots link --dry-run
 ```
 
+## Actualizar el propio dots
+
+`dots update` actualiza tu contenido, no el motor. Para pasar a una versión nueva
+de `dots`, vuelve a lanzar el instalador:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh | bash
+```
+
+Como ya lo tienes instalado, sustituye el binario y te dice de qué versión a qué
+versión has pasado. Tu perfil y tu contenido no se tocan. Después, un
+`dots update` deja la máquina al día con el motor nuevo.
+
+> [!TIP]
+> Para instalar una versión concreta, pásala en `DOTS_VERSION`:
+> `curl … | DOTS_VERSION=v1.0.0 bash`.
+
 ## Ver también
 
 - [Añadir un dotfile](add-a-dotfile.md)
