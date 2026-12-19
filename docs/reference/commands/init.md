@@ -8,9 +8,13 @@ init deja una máquina lista: elige el perfil, consigue tu repo de contenido
 (clonándolo desde --remote por SSH, o usando el de --content si ya lo tienes en
 local), guarda el estado local y aplica todo (link).
 
+Para clonar necesita git (y, por SSH, el cliente SSH): si no los tienes, como
+pasa en una Fedora recién instalada, te los instala con dnf antes de clonar.
+
 Si clonas por SSH y no tienes clave, init te genera una (ed25519) y confía en el
 host; solo tienes que registrar esa clave en GitHub y reejecutar. Si el clone
-falla por permisos, te enseña la clave pública y cómo añadirla.
+falla por permisos, te enseña la clave pública y cómo añadirla. Si falla por otra
+cosa, ves el error tal cual lo da git.
 
 ## Uso
 
