@@ -7,6 +7,10 @@
 # (con los mandos «dots» y su atajo «ds») y, si le pasas argumentos, ceder el
 # control a «dots init».
 #
+# Si ya tenías dots instalado en el mismo sitio, lo actualiza: te dice de qué
+# versión a qué versión has pasado y te sugiere «dots update» en vez de «init».
+# Tu estado (perfil, contenido) no se toca.
+#
 # Uso típico (una línea, en una Fedora recién puesta):
 #   curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh | bash
 # Y luego:
@@ -89,6 +93,15 @@ fetch_to() {
 	fi
 }
 
+# installed_version devuelve la versión de un binario de dots ya instalado
+# (lo que dice «dots --version», sin el nombre), o «desconocida» si no responde.
+installed_version() {
+	local out
+	out="$("$1" --version 2>/dev/null)" || out=""
+	out="${out##* }"
+	printf '%s' "${out:-desconocida}"
+}
+
 # release_metadata_url devuelve la URL de la que sacar los metadatos de la
 # release (la última, o la de DOTS_VERSION), o el override de DOTS_RELEASE_URL.
 release_metadata_url() {
@@ -128,7 +141,14 @@ main() {
 	os="$(detect_os)"
 	arch="$(detect_arch)"
 
-	say "instalando dotsmithy para ${os}/${arch} (${DOTS_VERSION:-última versión})…"
+	# ¿Ya había un dots en el destino? Entonces esto es una actualización.
+	local previous=""
+	if [ -x "$DOTS_BIN/$BIN_NAME" ]; then
+		previous="$(installed_version "$DOTS_BIN/$BIN_NAME")"
+		say "ya tienes dotsmithy ${previous}; lo actualizo a ${DOTS_VERSION:-la última versión} (${os}/${arch})…"
+	else
+		say "instalando dotsmithy para ${os}/${arch} (${DOTS_VERSION:-última versión})…"
+	fi
 	url="$(asset_url "$os" "$arch")"
 
 	# tmp es global a propósito: la trap EXIT se ejecuta en scope global, así que
@@ -157,6 +177,20 @@ main() {
 	# decimos cómo seguir (no forzamos un init a ciegas).
 	if [ "$#" -gt 0 ]; then
 		exec "$DOTS_BIN/$BIN_NAME" init "$@"
+	fi
+
+	# Actualización: decimos de dónde a dónde y que lo siguiente es update.
+	if [ -n "$previous" ]; then
+		local current
+		current="$(installed_version "$DOTS_BIN/$BIN_NAME")"
+		if [ "$previous" = "$current" ]; then
+			say "ya tenías la ${current}; la he reinstalado tal cual."
+		else
+			say "actualizado: ${previous} → ${current}"
+		fi
+		say "tu perfil y tu contenido siguen como estaban. Para traer lo último de tu contenido:"
+		say "  $BIN_NAME update"
+		return
 	fi
 	say "ahora arranca tu entorno con:"
 	say "  $BIN_NAME init --profile <perfil> --remote <url-ssh-del-contenido>"
