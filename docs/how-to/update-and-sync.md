@@ -44,6 +44,27 @@ hacer nada, añade `--dry-run`.
 
 ## Ver cómo está una máquina
 
+¿Con qué perfil la montaste? ¿Tienes cambios en el contenido sin subir? Te lo
+cuenta `dots status`:
+
+```console
+$ dots status
+dotsmithy 1.0.0
+
+  perfil      laptop
+  máquina     laptop
+  dimensiones ux=desktop
+  capas       shared → ux/desktop → machines/laptop
+  contenido   /home/tu/.local/share/dots/content
+  remoto      git@github.com:tu-usuario/mis-dots.git
+  git         rama main · 1 fichero(s) con cambios sin commitear · todo subido a origin/main
+```
+
+> [!TIP]
+> Si quieres usar esos datos en tus dotfiles (por ejemplo, para enseñar el perfil
+> en el prompt), `dots status --format env` los da como variables listas para
+> `source`, y `--format json` como JSON.
+
 Para saber si falta algún paquete, sin instalar nada:
 
 ```sh
@@ -55,6 +76,23 @@ Y para ver qué symlinks cambiarían:
 ```sh
 dots link --dry-run
 ```
+
+## Actualizar el propio dots
+
+`dots update` actualiza tu contenido, no el motor. Para pasar a una versión nueva
+de `dots`, vuelve a lanzar el instalador:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh | bash
+```
+
+Como ya lo tienes instalado, sustituye el binario y te dice de qué versión a qué
+versión has pasado. Tu perfil y tu contenido no se tocan. Después, un
+`dots update` deja la máquina al día con el motor nuevo.
+
+> [!TIP]
+> Para instalar una versión concreta, pásala en `DOTS_VERSION`:
+> `curl … | DOTS_VERSION=v1.0.0 bash`.
 
 ## Ver también
 

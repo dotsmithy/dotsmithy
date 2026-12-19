@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -104,7 +106,7 @@ func TestCloneOrReuseReutilizaRepoExistente(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No debe intentar clonar (no hay red aquí); reutiliza y devuelve nil.
-	if err := cloneOrReuse("git@github.com:x/inexistente.git", dest); err != nil {
+	if err := cloneOrReuse("git@github.com:x/inexistente.git", "", dest); err != nil {
 		t.Errorf("esperaba reutilizar sin error, tengo: %v", err)
 	}
 }
@@ -118,7 +120,117 @@ func TestCloneOrReuseChocaConDirNoRepo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dest, "algo.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := cloneOrReuse("git@github.com:x/y.git", dest); err == nil {
+	if err := cloneOrReuse("git@github.com:x/y.git", "", dest); err == nil {
 		t.Error("esperaba error por dir no-repo en medio")
+	}
+}
+
+func TestCloneOrReuseDevuelveElErrorDeGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no hay git; salto")
+	}
+	dest := filepath.Join(t.TempDir(), "content")
+	// Un remoto local que no existe: git falla, y no es un problema de permisos.
+	err := cloneOrReuse(filepath.Join(t.TempDir(), "no-existe"), "", dest)
+	var ce *cloneError
+	if !errors.As(err, &ce) {
+		t.Fatalf("esperaba un cloneError, tengo %v", err)
+	}
+	if ce.stderr == "" {
+		t.Error("debería guardar lo que git escribió en stderr")
+	}
+	if ce.accessDenied() {
+		t.Error("un remoto inexistente no es un problema de permisos")
+	}
+}
+
+// makeContentRepo crea un repo git local con dos ramas (main y pruebas), cada una
+// con un fichero distinto, para probar el clone con y sin --branch sin red.
+func makeContentRepo(t *testing.T) string {
+	t.Helper()
+	repo := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.email=t@e", "-c", "user.name=t"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(repo, "en-main"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", ".")
+	run("commit", "-q", "-m", "main")
+	run("switch", "-q", "-c", "pruebas")
+	if err := os.WriteFile(filepath.Join(repo, "en-pruebas"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", ".")
+	run("commit", "-q", "-m", "pruebas")
+	run("switch", "-q", "main")
+	return repo
+}
+
+func TestCloneOrReuseClonaLaRamaPedida(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no hay git; salto")
+	}
+	repo := makeContentRepo(t)
+
+	// Sin rama: la principal del repo.
+	dest := filepath.Join(t.TempDir(), "content")
+	if err := cloneOrReuse(repo, "", dest); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); got != "main" {
+		t.Errorf("sin --branch quiero main, tengo %q", got)
+	}
+
+	// Con rama: esa, con su contenido.
+	dest = filepath.Join(t.TempDir(), "content")
+	if err := cloneOrReuse(repo, "pruebas", dest); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); got != "pruebas" {
+		t.Errorf("con --branch pruebas quiero pruebas, tengo %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "en-pruebas")); err != nil {
+		t.Error("debería tener el fichero de la rama pruebas")
+	}
+
+	// Reutilizar pidiendo otra rama: no la cambia (solo avisa).
+	if err := cloneOrReuse(repo, "main", dest); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); got != "pruebas" {
+		t.Errorf("al reutilizar no debería cambiar de rama; tengo %q", got)
+	}
+}
+
+func TestCloneOrReuseRamaInexistente(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no hay git; salto")
+	}
+	err := cloneOrReuse(makeContentRepo(t), "no-existe", filepath.Join(t.TempDir(), "content"))
+	var ce *cloneError
+	if !errors.As(err, &ce) || ce.accessDenied() {
+		t.Errorf("una rama que no existe es un fallo del clone, no de permisos; tengo %v", err)
+	}
+}
+
+func TestInitBranchSoloConRemote(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	// Los flags de rootCmd sobreviven entre tests: dejamos --branch y --content
+	// vacíos al acabar para no contaminar a los siguientes.
+	t.Cleanup(func() {
+		if initCmd, _, err := rootCmd.Find([]string{"init"}); err == nil {
+			_ = initCmd.Flags().Set("branch", "")
+			_ = initCmd.Flags().Set("content", "")
+		}
+	})
+	_, err := runRoot(t, "init", "--profile", "x", "--content", t.TempDir(), "--branch", "pruebas")
+	if err == nil || !strings.Contains(err.Error(), "--branch solo vale al clonar con --remote") {
+		t.Errorf("esperaba que rechazara --branch con --content; tengo %v", err)
 	}
 }

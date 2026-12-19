@@ -9,10 +9,11 @@ FROM fedora:41
 COPY dots /usr/local/bin/dots
 RUN ln -sf dots /usr/local/bin/ds
 
-# Copiamos los scripts de prueba (smoke + paquetes + perfiles).
+# Copiamos los scripts de prueba (smoke + paquetes + perfiles + arranque sin git).
 COPY smoke.sh /usr/local/bin/smoke.sh
 COPY packages.sh /usr/local/bin/packages.sh
 COPY profiles.sh /usr/local/bin/profiles.sh
-RUN chmod +x /usr/local/bin/smoke.sh /usr/local/bin/packages.sh /usr/local/bin/profiles.sh
+COPY bootstrap.sh /usr/local/bin/bootstrap.sh
+RUN chmod +x /usr/local/bin/smoke.sh /usr/local/bin/packages.sh /usr/local/bin/profiles.sh /usr/local/bin/bootstrap.sh
 
 CMD ["/usr/local/bin/smoke.sh"]
