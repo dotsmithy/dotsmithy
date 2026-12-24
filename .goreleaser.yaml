@@ -33,10 +33,14 @@ archives:
     files:
       - LICENSE
       - README.md
-      - script/install.sh
+      - script/installer.sh
 
 checksum:
   name_template: "checksums.txt"
+  # El instalador también: el workflow de release firma lo que sale en esta lista.
+  extra_files:
+    - glob: ./script/installer.sh
+      name_template: install.sh
 
 # Notas de la versión: salen de los commits entre el tag anterior y el actual. Como
 # los PRs a main entran con squash, cada commit es un PR con su Conventional Commit,
@@ -77,6 +81,12 @@ release:
   github:
     owner: dotsmithy
     name: dotsmithy
+  # El instalador, con el nombre de la URL documentada:
+  # releases/latest/download/install.sh. Si una versión final sale sin él, esa URL
+  # y la antigua (script/install.sh en main) dejan de funcionar.
+  extra_files:
+    - glob: ./script/installer.sh
+      name_template: install.sh
   # Las candidatas (tags con sufijo de pre-release, como v1.1.0-rc.1) salen como
   # pre-release: GitHub no las marca como la última y el instalador no las usa
   # salvo que se pida con DOTS_VERSION.

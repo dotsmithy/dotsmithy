@@ -28,7 +28,7 @@ jobs:
       # que en una máquina de verdad.
       - name: instalar dots
         run: |
-          curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh \
+          curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh \
             | DOTS_BIN="$RUNNER_TEMP/bin" bash
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/bin/dots" --version
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: instalar dots
         run: |
-          curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh \
+          curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh \
             | DOTS_BIN="$PWD/.bin" bash
           cp .bin/dots ./dots
       # En un contenedor, /etc/hostname es un bind mount del runtime y no se puede

@@ -24,6 +24,7 @@ installer:
   - changed-files:
       - any-glob-to-any-file:
           - script/install.sh
+          - script/installer.sh
           - tests/shim/**
 
 # Tests: los de Go y los escenarios de integración, lab e instalador.

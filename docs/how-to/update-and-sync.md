@@ -83,8 +83,11 @@ dots link --dry-run
 de `dots`, vuelve a lanzar el instalador:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh | bash
+curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh | bash
 ```
+
+Antes de instalar, comprueba que la descarga ha llegado bien. Si no, se para y te
+quedas con el `dots` que tenías.
 
 Como ya lo tienes instalado, sustituye el binario y te dice de qué versión a qué
 versión has pasado. Tu perfil y tu contenido no se tocan. Después, un

@@ -10,7 +10,8 @@ esperan. Para montar el entorno y pasar los tests, mira
 | --- | --- |
 | `cmd/dots/` | El punto de entrada del binario. Solo arranca `internal/cli` |
 | `internal/` | El motor, en Go, repartido en paquetes |
-| `script/install.sh` | El instalador, lo único del motor escrito en bash |
+| `script/installer.sh` | El instalador, lo único del motor escrito en bash. Va en cada versión publicada como `install.sh` |
+| `script/install.sh` | Un lanzador para la URL antigua: baja el instalador de la última versión y lo ejecuta |
 | `template/` | La [plantilla de contenido](workflow.md#la-plantilla-de-contenido) |
 | `tests/` | La integración en Fedora, el test del instalador y el Lab |
 | `tools/` | Las herramientas del propio repo: la referencia de comandos, la web y la publicación de versiones |

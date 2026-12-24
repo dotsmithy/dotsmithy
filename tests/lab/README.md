@@ -23,7 +23,7 @@ Para probar una versión publicada en vez de compilar tu código, dile cuál:
 LAB_DOTS_VERSION=v1.0.0 ./tests/lab/up.sh
 ```
 
-La instala con el `script/install.sh` de tu clon, como en una máquina real.
+La instala con el `script/installer.sh` de tu clon, como en una máquina real.
 
 ## En GitHub
 

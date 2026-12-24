@@ -69,7 +69,7 @@ suyo.
 En una Fedora limpia, esta línea instala `dots` (y su atajo `ds`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh | bash
+curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh | bash
 ```
 
 Luego le dices de dónde sale tu contenido y qué perfil quieres para esta máquina:
