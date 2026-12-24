@@ -27,6 +27,7 @@ nav = [
     "how-to/write-a-hook.md",
     "how-to/use-externals.md",
     "how-to/update-and-sync.md",
+    "how-to/verify-a-download.md",
   ] },
   { "Referencia" = [
     "reference/README.md",

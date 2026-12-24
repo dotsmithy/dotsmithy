@@ -12,5 +12,7 @@ con dotsmithy; si no, empieza por el [tutorial](../tutorials/first-machine.md).
   contenido.
 - [El día a día: actualizar y sincronizar](update-and-sync.md): llevar los cambios
   de una máquina a otra.
+- [Comprobar una descarga](verify-a-download.md): confirmar que un paquete de `dots`
+  salió de este proyecto.
 
 Para el detalle de cada opción, tira de la [referencia](../reference/README.md).

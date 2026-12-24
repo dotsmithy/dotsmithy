@@ -78,3 +78,8 @@ release:
   # pre-release: GitHub no las marca como la última y el instalador no las usa
   # salvo que se pida con DOTS_VERSION.
   prerelease: auto
+  # Se crea en borrador: la publica el workflow de release cuando los paquetes ya
+  # están atestados. Si se relanza tras un fallo, sustituye el borrador anterior en
+  # vez de dejar dos.
+  draft: true
+  replace_existing_draft: true
