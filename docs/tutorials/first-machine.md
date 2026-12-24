@@ -68,7 +68,7 @@ Si no quieres que toque el nombre del equipo, bórralo junto con su entrada en
 Ya en tu Fedora, una línea:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dotsmithy/dotsmithy/main/script/install.sh | bash
+curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh | bash
 ```
 
 Instala el comando `dots` (y su atajo, `ds`). Compruébalo:

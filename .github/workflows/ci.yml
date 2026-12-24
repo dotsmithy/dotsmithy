@@ -68,6 +68,7 @@ jobs:
           # Lint de todos los scripts .sh versionados (shim, integración, lab…).
           shellcheck $(git ls-files '*.sh')
           bash -n script/install.sh
+          bash -n script/installer.sh
       - name: shim (instalación simulada)
         run: ./tests/shim/run.sh
 

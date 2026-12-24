@@ -9,10 +9,10 @@
 #
 # Con LAB_DOTS_VERSION (p.ej. v1.0.0-rc.2) no compila nada: la imagen sale sin
 # dots y, ya con el lab arrancado, instala esa release publicada con el
-# instalador (script/install.sh) como el usuario "lab", igual que en una máquina
+# instalador (script/installer.sh) como el usuario "lab", igual que en una máquina
 # real. Sirve para probar una versión candidata antes de publicarla. Se usa el
-# instalador del propio checkout (el que saldrá con esa versión): el de la URL raw
-# de main es el de la última versión publicada, que puede ir por detrás.
+# instalador del propio checkout (el que saldrá con la próxima versión): el que se
+# baja la gente es el de la última versión publicada, que puede ir por detrás.
 #
 # Después, según LAB_REMOTE:
 #   - LAB_REMOTE=1 (lo usa el workflow Lab): abre una sesión SSH remota con upterm
@@ -116,7 +116,7 @@ if [ -n "$DOTS_VERSION_WANTED" ]; then
 	# Igual que el «curl … | bash» de una máquina real, pero con el instalador del
 	# checkout: se le pasa por la entrada estándar.
 	if ! "${PODMAN[@]}" exec -i -u lab -w /home/lab -e DOTS_VERSION="$DOTS_VERSION_WANTED" \
-		"$NAME" bash -s <"$ROOT/script/install.sh"; then
+		"$NAME" bash -s <"$ROOT/script/installer.sh"; then
 		echo "no he podido instalar la release $DOTS_VERSION_WANTED (arriba, lo que dijo el instalador)." >&2
 		exit 1
 	fi

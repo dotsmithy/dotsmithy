@@ -56,15 +56,16 @@ jobs:
           args: ${{ github.event_name == 'workflow_dispatch' && 'release --snapshot --clean' || 'release --clean' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # checksums.txt lista los paquetes que acaba de generar goreleaser, así que no hay
-      # que mantener otra lista aquí.
+      # checksums.txt lista los paquetes que acaba de generar goreleaser y el instalador,
+      # así que no hay que mantener otra lista aquí.
       - name: firmar los paquetes
         if: github.event_name == 'push'
         uses: actions/attest@v4
         with:
           subject-checksums: ./dist/checksums.txt
       # Con el borrador, "latest" ya no lo decide goreleaser: se dice aquí. Solo una
-      # versión final pasa a ser la última, que es la que baja el instalador. Lo de
+      # versión final pasa a ser la última, que es de donde salen el instalador
+      # (releases/latest/download/install.sh) y lo que baja. Lo de
       # pre-release ya viene marcado en el borrador (release.prerelease: auto).
       - name: publicar la Release
         if: github.event_name == 'push'

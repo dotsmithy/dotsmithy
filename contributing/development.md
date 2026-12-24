@@ -88,7 +88,7 @@ elige con `DOTS_CONTAINER_ENGINE=podman|docker`.
 
 ### El instalador
 
-El instalador (`script/install.sh`) es lo único del motor escrito en bash. Lo revisa
+El instalador (`script/installer.sh`) es lo único del motor escrito en bash. Lo revisa
 `shellcheck`, y un test simula una instalación completa (con una descarga de
 mentira, sin red):
 
@@ -96,6 +96,10 @@ mentira, sin red):
 devbox run lint-shim
 ./tests/shim/run.sh
 ```
+
+Lo que se baja la gente es el instalador de la última versión publicada, así que un
+cambio en él sale con la siguiente. `script/install.sh` es solo un lanzador para quien
+use la URL antigua, y ese sí cambia al mergear.
 
 En cada PR, el CI pasa todo esto (`shellcheck`, además, sobre todos los `.sh` del
 repo) y alguna comprobación más: lo cuenta
