@@ -1,12 +1,12 @@
 # Comprobar una descarga
 
-Cada versión de `dots` se publica con una atestación: un certificado firmado que dice
-de qué repo, qué workflow y qué commit salió cada paquete. Con ella puedes confirmar
+Los paquetes de cada versión de `dots` van firmados. La firma dice de qué repo, qué
+workflow y qué commit salió cada uno, y se guarda en GitHub. Con ella puedes confirmar
 que el `.tar.gz` que te has bajado es el que generó este proyecto y que nadie lo ha
 cambiado por el camino.
 
-Funciona a partir de la versión 1.1.0, candidatas incluidas. La 1.0.0 no lleva
-atestación.
+Funciona a partir de la versión 1.1.0, candidatas incluidas. La 1.0.0 no va
+firmada.
 
 ## Lo que necesitas
 
@@ -35,12 +35,12 @@ instales ese fichero: bórralo y vuelve a bajarlo de la página de versiones.
 
 > [!WARNING]
 > Comprueba el `.tar.gz` tal como lo bajaste, no el binario `dots` ya extraído o
-> instalado. Lo que está atestado es el paquete, así que con el binario suelto la
+> instalado. Lo que está firmado es el paquete, así que con el binario suelto la
 > comprobación falla aunque sea bueno.
 
 ## 3. Instala lo que has comprobado
 
-El instalador se baja su propia copia del paquete y no comprueba la atestación. Para
+El instalador se baja su propia copia del paquete y no comprueba la firma. Para
 usar justo el fichero que acabas de comprobar, extrae el binario tú:
 
 ```sh

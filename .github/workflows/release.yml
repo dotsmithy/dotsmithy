@@ -1,13 +1,13 @@
 # Release de dotsmithy: al empujar un tag semver (vX.Y.Z), goreleaser empaqueta
 # los binarios (linux amd64 + arm64) y los sube a la Release de GitHub.
 #
-# La Release se crea en borrador y solo se publica después de atestar los paquetes
-# (un certificado firmado que dice de qué repo, workflow y commit salieron). Si algo
-# falla por el camino, se queda en borrador: no sale ninguna versión sin atestar.
+# La Release se crea en borrador y solo se publica después de firmar los paquetes
+# (la firma dice de qué repo, workflow y commit salieron). Si algo
+# falla por el camino, se queda en borrador: no sale ninguna versión sin firmar.
 # Para reintentar basta con relanzar el workflow, que sustituye ese borrador.
 #
 # Lanzado a mano (workflow_dispatch) es un ensayo: empaqueta en modo snapshot y
-# NO publica nada, tampoco atestaciones. Sirve para comprobar el pipeline (p.ej.
+# NO publica nada, tampoco firmas. Sirve para comprobar el pipeline (p.ej.
 # tras subir de versión las actions) sin tener que sacar una release.
 name: Release
 
@@ -18,7 +18,8 @@ on:
 
 permissions:
   contents: write
-  # Para atestar: identidad del workflow con la que se firma, y guardar la firma.
+  # Para firmar los paquetes: la identidad del workflow, que es con lo que se firma,
+  # y permiso para guardar la firma en GitHub.
   id-token: write
   attestations: write
 
@@ -58,7 +59,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # checksums.txt lista los paquetes que acaba de generar goreleaser, así que no hay
       # que mantener otra lista aquí.
-      - name: atestar los paquetes
+      - name: firmar los paquetes
         if: github.event_name == 'push'
         uses: actions/attest@v4
         with:
