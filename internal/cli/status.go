@@ -243,8 +243,8 @@ func writeStatusJSON(w io.Writer, info *statusInfo) error {
 }
 
 // shellQuote entrecomilla un valor con comillas simples para que bash lo lea
-// tal cual (espacios, $, comillas...). Una comilla simple dentro se escribe
-// como '\''.
+// tal cual (espacios, $, comillas...). Si dentro hay una comilla
+// simple, se cierra el entrecomillado, se escapa la comilla y se vuelve a abrir.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

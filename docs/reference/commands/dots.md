@@ -13,7 +13,7 @@ dots.yaml.
 
 ## Uso
 
-```
+```text
 dots [opciones]
 dots [comando]
 ```

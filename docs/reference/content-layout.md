@@ -6,7 +6,7 @@ que estorben.
 
 ## Vista general
 
-```
+```text
 dots.yaml                    el manifiesto (obligatorio, en la raíz)
 shared/                      capa común (opcional)
 <dimensión>/<valor>/         una capa por cada valor de cada dimensión
@@ -15,7 +15,7 @@ machines/<máquina>/          una capa por máquina
 
 Todas las capas tienen la misma forma por dentro:
 
-```
+```text
 <capa>/
   home/                      dotfiles que se enlazan en $HOME
   packages/<gestor>.txt      listas de paquetes
@@ -60,7 +60,7 @@ Un espejo de tu `$HOME`. Cada fichero se enlaza en la misma ruta relativa:
 Un fichero por gestor: `packages/dnf.txt`. El gestor tiene que estar activo en
 [`packages.managers`](manifest.md#packages).
 
-```
+```text
 # Un paquete por línea.
 ripgrep
 fd-find      # también valen comentarios al final de la línea

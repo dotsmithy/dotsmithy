@@ -23,7 +23,7 @@ Perfil y contenido se resuelven como en link: flags o el estado local.
 
 ## Uso
 
-```
+```text
 dots status [opciones]
 ```
 

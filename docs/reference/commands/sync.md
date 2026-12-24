@@ -12,7 +12,7 @@ Perfil y contenido se resuelven igual que en link: flags, o el estado local.
 
 ## Uso
 
-```
+```text
 dots sync [opciones]
 ```
 

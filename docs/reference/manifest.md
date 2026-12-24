@@ -12,7 +12,7 @@ manifiesto con otra `version` se rechaza.
 
 Cada perfil se monta apilando capas, siempre en este orden:
 
-```
+```text
 shared  →  <dimensión>/<valor> (una por dimensión, en orden)  →  machines/<máquina>
 ```
 
@@ -68,7 +68,7 @@ layers:
 Y el contenido que le corresponde (detalle en
 [cómo se organiza el contenido](content-layout.md)):
 
-```
+```text
 dots.yaml
 shared/
   home/              # dotfiles que se enlazan en $HOME

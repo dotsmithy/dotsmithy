@@ -16,7 +16,7 @@ perfil no aplica no instalaría nada aquí.
 
 ## Uso
 
-```
+```text
 dots add <gestor> <paquete>... [opciones]
 ```
 

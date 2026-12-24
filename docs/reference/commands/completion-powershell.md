@@ -15,7 +15,7 @@ a tu perfil de powershell.
 
 ## Uso
 
-```
+```text
 dots completion powershell [opciones]
 ```
 
