@@ -123,16 +123,16 @@ func TestApplyRunsPostOnChangeOnly(t *testing.T) {
 	ctx := Context{Profile: "laptop", ContentDir: content, Target: target, Layers: []string{"shared"}}
 
 	// Primera vez: clona (cambia) -> post corre.
-	if failed := Apply([]manifest.External{ext}, ctx, false, nil); failed != 0 {
-		t.Fatalf("no esperaba fallos, hubo %d", failed)
+	if failed := Apply([]manifest.External{ext}, ctx, false, nil).Failed; len(failed) != 0 {
+		t.Fatalf("no esperaba fallos, hubo %v", failed)
 	}
 	if n := lines(t, filepath.Join(target, "post.log")); n != 1 {
 		t.Errorf("post debería haber corrido 1 vez, corrió %d", n)
 	}
 
 	// Segunda vez sin cambios: post NO corre.
-	if failed := Apply([]manifest.External{ext}, ctx, false, nil); failed != 0 {
-		t.Fatalf("no esperaba fallos, hubo %d", failed)
+	if failed := Apply([]manifest.External{ext}, ctx, false, nil).Failed; len(failed) != 0 {
+		t.Fatalf("no esperaba fallos, hubo %v", failed)
 	}
 	if n := lines(t, filepath.Join(target, "post.log")); n != 1 {
 		t.Errorf("post no debería re-ejecutarse sin cambios; corrió %d veces", n)
@@ -158,8 +158,8 @@ func TestPostGetsHookContract(t *testing.T) {
 		Target:     target,
 		Layers:     []string{"shared"},
 	}
-	if failed := Apply([]manifest.External{ext}, ctx, false, nil); failed != 0 {
-		t.Fatalf("no esperaba fallos, hubo %d", failed)
+	if failed := Apply([]manifest.External{ext}, ctx, false, nil).Failed; len(failed) != 0 {
+		t.Fatalf("no esperaba fallos, hubo %v", failed)
 	}
 	got, _ := os.ReadFile(filepath.Join(target, "env.txt"))
 	if want := "externals devbox terminal dest\n"; string(got) != want {
@@ -182,7 +182,7 @@ func TestApplyBestEffort(t *testing.T) {
 	}
 	ctx := Context{ContentDir: t.TempDir(), Target: t.TempDir()}
 
-	failed := Apply(exts, ctx, false, nil)
+	failed := len(Apply(exts, ctx, false, nil).Failed)
 	if failed != 1 {
 		t.Errorf("quiero 1 fallo, tengo %d", failed)
 	}

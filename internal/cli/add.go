@@ -9,6 +9,7 @@ import (
 
 	"go.kreikol.dev/dotsmithy/internal/manifest"
 	"go.kreikol.dev/dotsmithy/internal/packages"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // newAddCmd: da de alta uno o varios paquetes: los registra en la lista de una
@@ -46,7 +47,8 @@ perfil no aplica no instalaría nada aquí.`,
 			if err != nil {
 				return err
 			}
-			m, err := loadManifestForProfile(content, profile)
+			run := newPrinter().Start(ui.Options{Command: "dots add", Phases: []string{phasePackages}, DryRun: dryRun})
+			m, err := loadManifestForProfile(content, profile, run.Warn)
 			if err != nil {
 				return err
 			}
@@ -55,25 +57,30 @@ perfil no aplica no instalaría nada aquí.`,
 				return err
 			}
 
+			ph := run.Next()
+			names := strings.Join(pkgs, ", ")
 			if dryRun {
-				fmt.Printf("dry-run: registraría en %s/packages/%s.txt e instalaría: %v\n", target, mgrName, pkgs)
-				return nil
+				ph.Line(ui.New, fmt.Sprintf("registraría en %s/packages/%s.txt e instalaría: %s", target, mgrName, names))
+				return run.Finish(nil)
 			}
 
 			// 1) Registrar en la lista de la capa (declarativo).
 			added, err := packages.AddToList(content, target, mgrName, pkgs)
 			if err != nil {
-				return err
+				return run.Finish(err)
 			}
 			if len(added) > 0 {
-				fmt.Printf("registrados en %s/packages/%s.txt: %v\n", target, mgrName, added)
+				ph.Line(ui.New, fmt.Sprintf("registrados en %s/packages/%s.txt: %s", target, mgrName, strings.Join(added, ", ")))
 			} else {
-				fmt.Println("ya estaban todos registrados; no toco la lista.")
+				ph.Line(ui.Same, "ya estaban todos registrados; no toco la lista")
 			}
 
 			// 2) Instalar (dnf es idempotente: los que ya estén no se tocan).
-			fmt.Printf("instalando: %v\n", pkgs)
-			return mgr.Install(pkgs)
+			if err := mgr.Install(pkgs, ph); err != nil {
+				return run.Finish(err)
+			}
+			ph.End(ui.Done, "instalados: "+names)
+			return run.Finish(nil)
 		},
 	}
 

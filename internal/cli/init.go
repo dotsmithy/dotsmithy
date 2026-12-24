@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"go.kreikol.dev/dotsmithy/internal/state"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // newInitCmd: arranque en frío de una máquina. Elige perfil, consigue el
@@ -64,109 +65,53 @@ cosa, ves el error tal cual lo da git.`,
 				return fmt.Errorf("--branch solo vale al clonar con --remote; con --content usas el repo tal cual está, cámbiale tú la rama")
 			}
 
-			// 1) Conseguir el contenido.
-			var savedRemote string
-			if contentDir == "" {
-				dest, err := defaultContentDir()
+			run := newPrinter().Start(ui.Options{
+				Command: "dots init",
+				Phases:  initPhases(),
+				DryRun:  dryRun,
+				Success: "máquina montada",
+				Hint:    "Cuando lo arregles, vuelve a lanzar «dots init» con las mismas opciones: lo que ya está hecho no se repite, salvo los hooks.",
+			})
+			return run.Finish(func() error {
+				// 1) Conseguir el contenido y guardar el estado.
+				ph := run.Next()
+				got, err := obtainContent(ph, remote, branch, contentDir)
 				if err != nil {
 					return err
 				}
-				if dryRun {
-					// En dry-run no clonamos. Si ya está clonado, lo reutilizamos
-					// para poder previsualizar el resto; si no, informamos y
-					// paramos: sin el contenido no hay manifiesto que enseñar.
-					if isGitRepo(dest) {
-						fmt.Printf("dry-run: reutilizaría el contenido ya clonado en %s\n", dest)
-						contentDir = dest
-					} else {
-						if err := ensureTools(toolsForRemote(remote), true); err != nil {
-							return err
-						}
-						fmt.Printf("dry-run: clonaría %s en %s\n", describeRemote(remote, branch), dest)
-						fmt.Printf("dry-run: guardaría el estado (perfil %q, contenido en %s)\n", profile, dest)
-						fmt.Println("dry-run: sin el contenido no puedo previsualizar link/paquetes/hooks; clónalo o usa --content para ver el plan completo.")
-						return nil
-					}
-				} else {
-					// Si vamos a clonar de verdad (el destino aún no existe),
-					// preparamos el terreno: las herramientas para clonar (git y,
-					// si es por SSH, el cliente SSH) y, por SSH, confiar en el host
-					// y tener clave. Si el clone falla por permisos, guiamos para
-					// registrar la clave.
-					_, statErr := os.Stat(dest)
-					willClone := os.IsNotExist(statErr)
-					var pubKey string
-					if willClone {
-						if err := ensureTools(toolsForRemote(remote), false); err != nil {
-							return err
-						}
-					}
-					if willClone && isSSHRemote(remote) {
-						if pubKey, err = prepareSSH(remote); err != nil {
-							return err
-						}
-					}
-					if err := cloneOrReuse(remote, branch, dest); err != nil {
-						var ce *cloneError
-						if willClone && isSSHRemote(remote) && errors.As(err, &ce) && ce.accessDenied() {
-							guideSSHKey(remote, branch, pubKey)
-							return fmt.Errorf("no he podido clonar por SSH (arriba tienes cómo arreglarlo)")
-						}
-						return err
-					}
-					contentDir = dest
-					savedRemote = remote
+				if got.pending {
+					ph.Line(ui.Info, fmt.Sprintf("guardaría el estado (perfil %q, contenido en %s)", profile, got.dir))
+					ph.Line(ui.Info, "sin el contenido no puedo previsualizar link/paquetes/hooks; clónalo o usa --content para ver el plan completo")
+					ph.End(ui.Info, got.how)
+					run.Skip("no puedo previsualizarlo sin el contenido")
+					return nil
 				}
-			}
-			absContent, err := filepath.Abs(contentDir)
-			if err != nil {
-				return err
-			}
 
-			// 2) Cargar el manifiesto y validar el perfil (antes de guardar nada).
-			m, err := loadManifestForProfile(absContent, profile)
-			if err != nil {
-				return err
-			}
-
-			// 3) Guardar el estado local (perfil + ubicación del contenido).
-			//    En dry-run solo se informa, no se escribe.
-			if dryRun {
-				fmt.Printf("dry-run: guardaría el estado (perfil %q, contenido en %s)\n", profile, absContent)
-			} else {
-				if err := state.SaveDefault(&state.State{
-					Profile: profile,
-					Content: absContent,
-					Remote:  savedRemote,
-				}); err != nil {
+				// 2) Cargar el manifiesto y validar el perfil (antes de guardar nada).
+				m, err := loadManifestForProfile(got.dir, profile, run.Warn)
+				if err != nil {
 					return err
 				}
-				fmt.Printf("estado guardado: perfil %q, contenido en %s\n", profile, absContent)
-			}
 
-			// 4) Aplicar en orden: link + system → post-link →
-			//    paquetes → post-packages → post-init (este último solo en init).
-			if err := applyStow(m, absContent, profile, backup); err != nil {
-				return err
-			}
-			if err := applySystem(m, absContent, profile); err != nil {
-				return err
-			}
-			if err := applyHook(m, absContent, profile, "post-link"); err != nil {
-				return err
-			}
-			if err := applyPackages(m, absContent, m.Stack(profile)); err != nil {
-				return err
-			}
-			if err := applyHook(m, absContent, profile, "post-packages"); err != nil {
-				return err
-			}
-			if err := applyHook(m, absContent, profile, "post-init"); err != nil {
-				return err
-			}
-			// Fase final: externals (best-effort, no aborta el init).
-			runExternals(m, absContent, profile)
-			return nil
+				// 3) Guardar el estado local (perfil + ubicación del contenido).
+				//    En dry-run solo se informa, no se escribe.
+				if dryRun {
+					ph.Line(ui.Info, fmt.Sprintf("guardaría el estado (perfil %q, contenido en %s)", profile, got.dir))
+				} else {
+					if err := state.SaveDefault(&state.State{
+						Profile: profile,
+						Content: got.dir,
+						Remote:  got.remote,
+					}); err != nil {
+						return err
+					}
+					ph.Line(ui.New, fmt.Sprintf("estado guardado: perfil %q, contenido en %s", profile, got.dir))
+				}
+				ph.End(outcome(1), fmt.Sprintf("%s, perfil %q", got.how, profile))
+
+				// 4) Aplicar, fase a fase, con post-init.
+				return applyContent(run, m, got.dir, profile, backup, true)
+			}())
 		},
 	}
 
@@ -176,6 +121,74 @@ cosa, ves el error tal cual lo da git.`,
 	cmd.Flags().StringVar(&branch, "branch", "", "rama del repo de contenido a clonar (por defecto, la principal del repo)")
 	cmd.Flags().BoolVar(&backup, "backup", false, "si hay ficheros reales donde irían symlinks, respáldalos (.dots-bak) y enlaza")
 	return cmd
+}
+
+// obtained es de dónde ha salido el contenido y cómo.
+type obtained struct {
+	dir     string // ruta absoluta del contenido
+	remote  string // remoto a guardar en el estado (vacío con --content o dry-run)
+	how     string // para el resumen: clonado, reutilizado...
+	pending bool   // dry-run sin contenido: no se puede seguir previsualizando
+}
+
+// obtainContent consigue el contenido: el de contentDir si se ha indicado, o el de
+// remote, clonándolo o reutilizando el clon que ya haya. En dry-run no clona.
+func obtainContent(ph *ui.Phase, remote, branch, contentDir string) (obtained, error) {
+	if contentDir != "" {
+		abs, err := filepath.Abs(contentDir)
+		return obtained{dir: abs, how: "repo local"}, err
+	}
+
+	dest, err := defaultContentDir()
+	if err != nil {
+		return obtained{}, err
+	}
+	if dryRun {
+		// En dry-run no clonamos. Si ya está clonado, lo reutilizamos para poder
+		// previsualizar el resto; si no, informamos y paramos: sin el contenido no
+		// hay manifiesto que enseñar.
+		if isGitRepo(dest) {
+			ph.Line(ui.Info, fmt.Sprintf("reutilizaría el contenido ya clonado en %s", dest))
+			return obtained{dir: dest, how: "lo reutilizaría"}, nil
+		}
+		if err := ensureTools(ph, toolsForRemote(remote), true); err != nil {
+			return obtained{}, err
+		}
+		ph.Line(ui.Info, fmt.Sprintf("clonaría %s en %s", describeRemote(remote, branch), dest))
+		return obtained{dir: dest, how: "lo clonaría", pending: true}, nil
+	}
+
+	// Si vamos a clonar de verdad (el destino aún no existe), preparamos el
+	// terreno: las herramientas para clonar (git y, si es por SSH, el cliente SSH)
+	// y, por SSH, confiar en el host y tener clave. Si el clone falla por
+	// permisos, guiamos para registrar la clave.
+	_, statErr := os.Stat(dest)
+	willClone := os.IsNotExist(statErr)
+	var pubKey string
+	if willClone {
+		if err := ensureTools(ph, toolsForRemote(remote), false); err != nil {
+			return obtained{}, err
+		}
+	}
+	if willClone && isSSHRemote(remote) {
+		if pubKey, err = prepareSSH(ph, remote); err != nil {
+			return obtained{}, err
+		}
+	}
+	if err := cloneOrReuse(ph, remote, branch, dest); err != nil {
+		var ce *cloneError
+		if willClone && isSSHRemote(remote) && errors.As(err, &ce) && ce.accessDenied() {
+			guideSSHKey(ph, remote, branch, pubKey)
+			return obtained{}, fmt.Errorf("no he podido clonar por SSH (arriba tienes cómo arreglarlo)")
+		}
+		return obtained{}, err
+	}
+	how := "reutilizado"
+	if willClone {
+		how = "clonado"
+	}
+	abs, err := filepath.Abs(dest)
+	return obtained{dir: abs, remote: remote, how: how}, err
 }
 
 // defaultContentDir es dónde init clona el contenido por defecto:
@@ -211,14 +224,14 @@ func describeRemote(remote, branch string) string {
 // del repo si va vacía), o lo reutiliza si ya hay un repo ahí (idempotente). Al
 // reutilizar no cambia de rama: si se pidió otra, avisa. Si en dest hay algo que
 // no es un repo git, aborta.
-func cloneOrReuse(remote, branch, dest string) error {
+func cloneOrReuse(ph *ui.Phase, remote, branch, dest string) error {
 	if _, err := os.Stat(dest); err == nil {
 		// dest existe: ¿es ya un repo git?
 		if isGitRepo(dest) {
-			fmt.Printf("ya tienes el contenido en %s, lo reutilizo (no clono otra vez)\n", dest)
+			ph.Line(ui.Same, fmt.Sprintf("ya tienes el contenido en %s, lo reutilizo (no clono otra vez)", dest))
 			if branch != "" {
 				if current := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); current != branch {
-					fmt.Printf("aviso: has pedido la rama %s, pero el contenido está en %s y no la cambio; si quieres otra, cámbiala tú con git.\n", branch, current)
+					ph.Line(ui.Warn, fmt.Sprintf("has pedido la rama %s, pero el contenido está en %s y no la cambio; si quieres otra, cámbiala tú con git", branch, current))
 				}
 			}
 			return nil
@@ -231,7 +244,6 @@ func cloneOrReuse(remote, branch, dest string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return fmt.Errorf("no he podido crear el directorio para el contenido: %w", err)
 	}
-	fmt.Printf("clonando el contenido desde %s …\n", describeRemote(remote, branch))
 	args := []string{"clone"}
 	if branch != "" {
 		args = append(args, "--branch", branch)
@@ -243,7 +255,7 @@ func cloneOrReuse(remote, branch, dest string) error {
 	cmd := exec.Command("git", args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
-	if err := cmd.Run(); err != nil {
+	if err := ph.Block("git clone "+describeRemote(remote, branch), cmd.Run); err != nil {
 		return &cloneError{remote: remote, stderr: stderr.String(), err: err}
 	}
 	return nil

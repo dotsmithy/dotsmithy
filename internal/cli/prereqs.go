@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"go.kreikol.dev/dotsmithy/internal/packages"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // Las herramientas de base que init necesita para bajar el contenido. En una
@@ -42,12 +43,12 @@ var (
 	// de clonar aún no hay manifiesto, así que no se puede preguntar qué gestor
 	// declara el contenido: se usa el del sistema. Hoy es dnf (Fedora); si
 	// algún día se soporta otra plataforma, su gestor se elige aquí.
-	installSystemPackages = func(pkgs []string) error {
+	installSystemPackages = func(pkgs []string, ph *ui.Phase) error {
 		mgr, ok := packages.Get("dnf")
 		if !ok {
 			return fmt.Errorf("no sé instalar paquetes en este sistema")
 		}
-		return mgr.Install(pkgs)
+		return mgr.Install(pkgs, ph)
 	}
 )
 
@@ -81,18 +82,18 @@ func missingTools(tools []requiredTool) (cmds, pkgs []string) {
 // avisa y la instala (con sudo si no somos root, así que puede pedir la
 // contraseña). En dry-run solo cuenta lo que instalaría. Si tras instalar sigue
 // faltando algo, aborta con un error claro: sin ellas no se puede seguir.
-func ensureTools(tools []requiredTool, dry bool) error {
+func ensureTools(ph *ui.Phase, tools []requiredTool, dry bool) error {
 	cmds, pkgs := missingTools(tools)
 	if len(cmds) == 0 {
 		return nil
 	}
 	list := strings.Join(cmds, ", ")
 	if dry {
-		fmt.Printf("dry-run: te faltan %s; instalaría %s\n", list, strings.Join(pkgs, " "))
+		ph.Line(ui.Info, fmt.Sprintf("te faltan %s; instalaría %s", list, strings.Join(pkgs, " ")))
 		return nil
 	}
-	fmt.Printf("te faltan %s y los necesito para bajar tu contenido; te los instalo (%s)…\n", list, strings.Join(pkgs, " "))
-	if err := installSystemPackages(pkgs); err != nil {
+	ph.Line(ui.Info, fmt.Sprintf("te faltan %s y los necesito para bajar tu contenido; te los instalo", list))
+	if err := installSystemPackages(pkgs, ph); err != nil {
 		return fmt.Errorf("no he podido instalar %s; instálalo a mano y vuelve a lanzar init: %w", strings.Join(pkgs, " "), err)
 	}
 	if still, _ := missingTools(tools); len(still) > 0 {

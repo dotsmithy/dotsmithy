@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // fakeSystem sustituye lookPath e installSystemPackages por un sistema de
@@ -23,7 +25,7 @@ func fakeSystem(t *testing.T, present map[string]bool, installErr error) *[][]st
 		}
 		return "", exec.ErrNotFound
 	}
-	installSystemPackages = func(pkgs []string) error {
+	installSystemPackages = func(pkgs []string, _ *ui.Phase) error {
 		installed = append(installed, pkgs)
 		if installErr != nil {
 			return installErr
@@ -54,7 +56,7 @@ func TestToolsForRemote(t *testing.T) {
 
 func TestEnsureToolsNoHaceNadaSiEstaTodo(t *testing.T) {
 	installed := fakeSystem(t, map[string]bool{"git": true, "ssh": true, "ssh-keygen": true, "ssh-keyscan": true}, nil)
-	if err := ensureTools(toolsForRemote("git@github.com:x/y.git"), false); err != nil {
+	if err := ensureTools(nil, toolsForRemote("git@github.com:x/y.git"), false); err != nil {
 		t.Fatal(err)
 	}
 	if len(*installed) != 0 {
@@ -65,7 +67,7 @@ func TestEnsureToolsNoHaceNadaSiEstaTodo(t *testing.T) {
 func TestEnsureToolsInstalaLoQueFaltaSinRepetirPaquete(t *testing.T) {
 	// Máquina pelada: ni git ni cliente SSH.
 	installed := fakeSystem(t, map[string]bool{}, nil)
-	if err := ensureTools(toolsForRemote("git@github.com:x/y.git"), false); err != nil {
+	if err := ensureTools(nil, toolsForRemote("git@github.com:x/y.git"), false); err != nil {
 		t.Fatal(err)
 	}
 	want := [][]string{{"git-core", "openssh-clients"}}
@@ -76,7 +78,7 @@ func TestEnsureToolsInstalaLoQueFaltaSinRepetirPaquete(t *testing.T) {
 
 func TestEnsureToolsDryRunNoInstala(t *testing.T) {
 	installed := fakeSystem(t, map[string]bool{}, nil)
-	if err := ensureTools(toolsForRemote("https://github.com/x/y.git"), true); err != nil {
+	if err := ensureTools(nil, toolsForRemote("https://github.com/x/y.git"), true); err != nil {
 		t.Fatal(err)
 	}
 	if len(*installed) != 0 {
@@ -86,7 +88,7 @@ func TestEnsureToolsDryRunNoInstala(t *testing.T) {
 
 func TestEnsureToolsFallaSiNoPuedeInstalar(t *testing.T) {
 	fakeSystem(t, map[string]bool{}, errors.New("sin red"))
-	err := ensureTools(toolsForRemote("https://github.com/x/y.git"), false)
+	err := ensureTools(nil, toolsForRemote("https://github.com/x/y.git"), false)
 	if err == nil || !strings.Contains(err.Error(), "git-core") {
 		t.Errorf("esperaba un error que nombre el paquete; tengo %v", err)
 	}
@@ -95,8 +97,8 @@ func TestEnsureToolsFallaSiNoPuedeInstalar(t *testing.T) {
 func TestEnsureToolsFallaSiTrasInstalarSigueFaltando(t *testing.T) {
 	fakeSystem(t, map[string]bool{}, nil)
 	// El «instalador» dice que bien, pero no deja git en el PATH.
-	installSystemPackages = func([]string) error { return nil }
-	err := ensureTools(toolsForRemote("https://github.com/x/y.git"), false)
+	installSystemPackages = func([]string, *ui.Phase) error { return nil }
+	err := ensureTools(nil, toolsForRemote("https://github.com/x/y.git"), false)
 	if err == nil || !strings.Contains(err.Error(), "sigo sin encontrar git") {
 		t.Errorf("esperaba que avisara de que git sigue sin estar; tengo %v", err)
 	}

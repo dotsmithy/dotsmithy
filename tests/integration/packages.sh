@@ -87,6 +87,8 @@ echo ">> externals: clona el repo y ejecuta su post"
 echo ">> init es idempotente (segunda pasada: al día)"
 out="$(dots init --profile laptop --content "$C")"
 grep -q "al día" <<<"$out" || fail "la segunda pasada de init debería decir «al día»"
+grep -q "Resumen de dots init" <<<"$out" || fail "init debería acabar con un resumen; salió: $out"
+grep -q "^listo: máquina montada" <<<"$out" || fail "init debería decir que ha terminado bien; salió: $out"
 
 echo ">> add registra (por defecto en la máquina del perfil activo) e instala"
 dots add dnf jq --content "$C"

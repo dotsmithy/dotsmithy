@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // El bootstrap SSH prepara lo mínimo para poder clonar el contenido (y los
@@ -42,15 +44,15 @@ func sshHost(remote string) string {
 // prepareSSH deja el terreno listo para clonar por SSH: confía en el host y se
 // asegura de que hay una clave (la genera si no hay ninguna). Devuelve la ruta
 // de la clave pública elegida (para poder guiar si luego el clone falla).
-func prepareSSH(remote string) (pubKey string, err error) {
-	ensureKnownHost(sshHost(remote))
-	return ensureSSHKey()
+func prepareSSH(ph *ui.Phase, remote string) (pubKey string, err error) {
+	ensureKnownHost(ph, sshHost(remote))
+	return ensureSSHKey(ph)
 }
 
 // ensureSSHKey devuelve la clave pública a usar: si ya hay una, la reutiliza; si
 // no hay ninguna, genera una ed25519 sin passphrase. Nunca toca una clave que ya
 // exista.
-func ensureSSHKey() (string, error) {
+func ensureSSHKey(ph *ui.Phase) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -70,11 +72,11 @@ func ensureSSHKey() (string, error) {
 	keyPath := filepath.Join(sshDir, "id_ed25519")
 	hostname, _ := os.Hostname()
 	comment := "dotsmithy@" + hostname
-	fmt.Println("no tienes clave SSH; te genero una (ed25519)…")
+	ph.Line(ui.Info, "no tienes clave SSH; te genero una (ed25519)")
 	cmd := exec.Command("ssh-keygen", "-t", "ed25519", "-N", "", "-C", comment, "-f", keyPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
+	if err := ph.Block("ssh-keygen", cmd.Run); err != nil {
 		return "", fmt.Errorf("no he podido generar la clave SSH: %w", err)
 	}
 	return keyPath + ".pub", nil
@@ -95,7 +97,7 @@ func existingPubKey(sshDir string) string {
 // ensureKnownHost añade la clave de host a ~/.ssh/known_hosts si falta, para que
 // el clone no se cuelgue en la verificación del host en una máquina limpia. Es
 // best-effort: si algo falla, avisa y sigue (no aborta).
-func ensureKnownHost(host string) {
+func ensureKnownHost(ph *ui.Phase, host string) {
 	if host == "" {
 		return
 	}
@@ -112,7 +114,7 @@ func ensureKnownHost(host string) {
 	}
 	out, err := exec.Command("ssh-keyscan", host).Output()
 	if err != nil || len(out) == 0 {
-		fmt.Printf("aviso: no he podido obtener la clave de host de %s; si el clone se cuelga verificando el host, añádela a mano.\n", host)
+		ph.Line(ui.Warn, fmt.Sprintf("no he podido obtener la clave de host de %s; si el clone se cuelga verificando el host, añádela a mano", host))
 		return
 	}
 	if err := os.MkdirAll(sshDir, 0o700); err != nil {
@@ -124,27 +126,25 @@ func ensureKnownHost(host string) {
 	}
 	defer f.Close()
 	if _, err := f.Write(out); err == nil {
-		fmt.Printf("añadida la clave de host de %s a known_hosts.\n", host)
+		ph.Line(ui.New, fmt.Sprintf("añadida la clave de host de %s a known_hosts", host))
 	}
 }
 
 // guideSSHKey se llama cuando el clone por SSH falla: lo más probable es que la
 // clave no esté registrada en GitHub. Imprime la clave pública y cómo añadirla.
-func guideSSHKey(remote, branch, pubKey string) {
-	fmt.Println()
-	fmt.Println("No he podido clonar por SSH. Lo más habitual: tu clave aún no está en GitHub (o no tiene acceso al repo).")
+func guideSSHKey(ph *ui.Phase, remote, branch, pubKey string) {
+	ph.Line(ui.Info, "No he podido clonar por SSH. Lo más habitual: tu clave aún no está en GitHub (o no tiene acceso al repo).")
 	if pubKey != "" {
 		if data, err := os.ReadFile(pubKey); err == nil {
-			fmt.Println("Esta es tu clave pública:")
-			fmt.Println()
-			fmt.Print(string(data))
-			fmt.Println()
+			ph.Line(ui.Info, "Esta es tu clave pública:")
+			// Sin sangrar, para poder copiarla tal cual.
+			ph.Raw("\n" + string(data) + "\n")
 		}
 	}
-	fmt.Println("Añádela en GitHub: https://github.com/settings/ssh/new (pega la clave y guarda).")
+	ph.Line(ui.Info, "Añádela en GitHub: https://github.com/settings/ssh/new (pega la clave y guarda).")
 	again := "dots init --profile <perfil> --remote " + remote
 	if branch != "" {
 		again += " --branch " + branch
 	}
-	fmt.Printf("Luego reejecuta:  %s\n", again)
+	ph.Line(ui.Info, "Luego reejecuta:  "+again)
 }

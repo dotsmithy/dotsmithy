@@ -127,7 +127,7 @@ func collectStatus(profile, contentDir string) (*statusInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	m, err := loadManifestForProfile(contentDir, profile)
+	m, err := loadManifestForProfile(contentDir, profile, newPrinter().Warn)
 	if err != nil {
 		return nil, err
 	}

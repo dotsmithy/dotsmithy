@@ -63,7 +63,8 @@ dots externals
 ```
 
 Si uno falla (el repo no responde, por ejemplo), `dots` te avisa y sigue con los
-demás.
+demás. En `dots init` y `dots update`, el aviso sale también en el resumen del final,
+con los que han fallado.
 
 ## Ver también
 
