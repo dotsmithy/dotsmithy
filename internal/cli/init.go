@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,13 +64,16 @@ cosa, ves el error tal cual lo da git.`,
 				return fmt.Errorf("--branch solo vale al clonar con --remote; con --content usas el repo tal cual está, cámbiale tú la rama")
 			}
 
-			run := newPrinter().Start(ui.Options{
+			// Un «no» en init no se guarda: en una máquina recién instalada puede faltar
+			// la fuente, y quizá la instala este mismo init. Lo pregunta otra vez update.
+			askIcons(false)
+			run := startRun(ui.Options{
 				Command: "dots init",
 				Phases:  initPhases(),
 				DryRun:  dryRun,
 				Success: "máquina montada",
 				Hint:    "Cuando lo arregles, vuelve a lanzar «dots init» con las mismas opciones: lo que ya está hecho no se repite, salvo los hooks.",
-			})
+			}, profile)
 			return run.Finish(func() error {
 				// 1) Conseguir el contenido y guardar el estado.
 				ph := run.Next()
@@ -253,8 +255,8 @@ func cloneOrReuse(ph *ui.Phase, remote, branch, dest string) error {
 	// falla) y, además, guardamos su stderr para saber si el fallo es de permisos.
 	var stderr bytes.Buffer
 	cmd := exec.Command("git", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
+	cmd.Stderr = &stderr // Attach respeta esta copia
+	ph.Attach(cmd)
 	if err := ph.Block("git clone "+describeRemote(remote, branch), cmd.Run); err != nil {
 		return &cloneError{remote: remote, stderr: stderr.String(), err: err}
 	}

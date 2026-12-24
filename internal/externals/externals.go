@@ -227,8 +227,7 @@ func runPost(ext manifest.External, ctx Context, dest string, ph *ui.Phase) erro
 	cmd.Env = append(os.Environ(), ctx.Env("externals")...)
 	cmd.Env = append(cmd.Env, "DOTS_EXTERNAL_DEST="+dest)
 	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	ph.Attach(cmd)
 	if err := ph.Block("post "+ext.Post, cmd.Run); err != nil {
 		return &postError{post: ext.Post, err: err}
 	}

@@ -146,7 +146,7 @@ func TestRunAcrossLayersByName(t *testing.T) {
 	writeHook(t, content, "ux/desktop", "post-link", "15-desktop.sh", `echo desktop >> "$DOTS_TARGET/order.txt"`)
 
 	var logged bytes.Buffer
-	ph := ui.NewPrinter(&logged, &logged, false).Start(ui.Options{Phases: []string{"Hooks"}}).Next()
+	ph := ui.NewPrinter(&logged, &logged, false).Start(ui.Options{Phases: []ui.PhaseName{{Name: "Hooks"}}}).Next()
 	if err := Run("post-link", ctxFor(content, target), false, ph); err != nil {
 		t.Fatal(err)
 	}

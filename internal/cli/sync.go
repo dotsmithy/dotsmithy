@@ -31,10 +31,10 @@ Perfil y contenido se resuelven igual que en link: flags, o el estado local.`,
 				return err
 			}
 			// Sin DryRun: sync es siempre de solo lectura, con --dry-run o sin él.
-			run := newPrinter().Start(ui.Options{Command: "dots sync", Phases: []string{phasePackages}})
+			run := startRun(ui.Options{Command: "dots sync", Phases: []ui.PhaseName{phasePackages}}, profile)
 			m, err := loadManifestForProfile(contentDir, profile, run.Warn)
 			if err != nil {
-				return err
+				return run.Finish(err)
 			}
 
 			ph := run.Next()

@@ -61,8 +61,7 @@ func Run(point string, ctx Context, dryRun bool, ph *ui.Phase) error {
 		cmd.Dir = ctx.ContentDir
 		cmd.Env = append(os.Environ(), ctx.Env(point)...)
 		cmd.Stdin = os.Stdin
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
+		ph.Attach(cmd)
 		if err := ph.Block(s.rel, cmd.Run); err != nil {
 			return &ScriptError{Script: s.rel, Ran: i, Total: len(scripts), Err: err} // fail-fast
 		}

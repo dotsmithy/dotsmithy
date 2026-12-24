@@ -2,44 +2,41 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"go.kreikol.dev/dotsmithy/internal/manifest"
 	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
-// Nombres de las fases, tal como salen en las cabeceras y en el resumen. Son los
-// mismos en todos los comandos.
-const (
-	phaseContent   = "Contenido"
-	phaseLinks     = "Enlaces"
-	phaseSystem    = "Ficheros de sistema"
-	phasePackages  = "Paquetes"
-	phaseExternals = "Recursos externos"
-	phaseHooks     = "Hooks " // más el punto
+// Las fases, tal como salen en las cabeceras y en el resumen. Son las mismas en
+// todos los comandos.
+var (
+	phaseContent   = ui.PhaseName{Name: "Contenido", Emoji: "📥"}
+	phaseLinks     = ui.PhaseName{Name: "Enlaces", Emoji: "🔗"}
+	phaseSystem    = ui.PhaseName{Name: "Ficheros de sistema", Emoji: "🔧"}
+	phasePackages  = ui.PhaseName{Name: "Paquetes", Emoji: "📦"}
+	phaseExternals = ui.PhaseName{Name: "Recursos externos", Emoji: "🌐"}
 )
+
+// phaseHooks es la fase de los hooks de un punto.
+func phaseHooks(point string) ui.PhaseName {
+	return ui.PhaseName{Name: "Hooks " + point, Emoji: "⚡"}
+}
 
 // nothingDeclared es lo que dice una fase para la que el contenido no trae nada.
 const nothingDeclared = "no hay ninguno"
 
 // updatePhases son las fases de update, en orden. init añade post-init.
-func updatePhases() []string {
-	return []string{phaseContent, phaseLinks, phaseSystem, phaseHooks + "post-link",
-		phasePackages, phaseHooks + "post-packages", phaseExternals}
+func updatePhases() []ui.PhaseName {
+	return []ui.PhaseName{phaseContent, phaseLinks, phaseSystem, phaseHooks("post-link"),
+		phasePackages, phaseHooks("post-packages"), phaseExternals}
 }
 
 // initPhases son las fases de init: las de update y, antes de los externals, los
 // hooks post-init.
-func initPhases() []string {
-	return []string{phaseContent, phaseLinks, phaseSystem, phaseHooks + "post-link",
-		phasePackages, phaseHooks + "post-packages", phaseHooks + "post-init", phaseExternals}
-}
-
-// newPrinter crea la salida del comando sobre la terminal. Se crea en cada uso,
-// y no una vez al arrancar, para respetar los flags ya leídos.
-func newPrinter() *ui.Printer {
-	return ui.NewPrinter(os.Stdout, os.Stderr, verbose)
+func initPhases() []ui.PhaseName {
+	return []ui.PhaseName{phaseContent, phaseLinks, phaseSystem, phaseHooks("post-link"),
+		phasePackages, phaseHooks("post-packages"), phaseHooks("post-init"), phaseExternals}
 }
 
 // applyContent aplica el contenido, fase a fase: enlaces, sistema, post-link,

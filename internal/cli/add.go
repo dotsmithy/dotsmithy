@@ -47,14 +47,14 @@ perfil no aplica no instalaría nada aquí.`,
 			if err != nil {
 				return err
 			}
-			run := newPrinter().Start(ui.Options{Command: "dots add", Phases: []string{phasePackages}, DryRun: dryRun})
+			run := startRun(ui.Options{Command: "dots add", Phases: []ui.PhaseName{phasePackages}, DryRun: dryRun}, profile)
 			m, err := loadManifestForProfile(content, profile, run.Warn)
 			if err != nil {
-				return err
+				return run.Finish(err)
 			}
 			target, err := addLayer(m, profile, layer)
 			if err != nil {
-				return err
+				return run.Finish(err)
 			}
 
 			ph := run.Next()

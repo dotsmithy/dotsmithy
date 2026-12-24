@@ -33,10 +33,10 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 			if err != nil {
 				return err
 			}
-			run := newPrinter().Start(ui.Options{Command: "dots externals", Phases: []string{phaseExternals}, DryRun: dryRun})
+			run := startRun(ui.Options{Command: "dots externals", Phases: []ui.PhaseName{phaseExternals}, DryRun: dryRun}, profile)
 			m, err := loadManifestForProfile(contentDir, profile, run.Warn)
 			if err != nil {
-				return err
+				return run.Finish(err)
 			}
 			// Suelto sí señala fallo (exit != 0) para que se note.
 			if res := runExternals(run.Next(), m, contentDir, profile); len(res.Failed) > 0 {

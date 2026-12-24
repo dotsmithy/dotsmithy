@@ -93,6 +93,10 @@ clave SSH, `dots` te crea una y te la enseña. Añádela en GitHub (**Settings**
 **SSH and GPG keys** → **New SSH key**), vuelve a lanzar el mismo comando y esta
 vez clonará.
 
+Antes de empezar, te enseña unos iconos y te pregunta si los ves bien. Si salen
+cuadrados o descolocados, di que no: usará símbolos normales, y te lo volverá a
+preguntar en el próximo `dots update`.
+
 Mientras trabaja, te va contando por qué fase va, y al final te enseña un resumen de
 todas. Es esto, en orden:
 
