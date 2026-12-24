@@ -7,6 +7,10 @@
 # por API la lista de ficheros cambiados y lee su configuración de la rama base.
 # NO añadas pasos que hagan checkout del PR o ejecuten su código.
 #
+# GitHub bloquea pull_request_target por defecto en los repos públicos. Este
+# workflow arranca porque una política de Actions del repo (Settings → Actions →
+# Policies) lo permite solo para este fichero: si lo renombras, cámbiala también.
+#
 # Ojo: con pull_request_target se usa la versión de la rama base, así que un
 # cambio en las reglas o en la versión mayor del labeler no se ve en su propio
 # PR. Para probarlo, pasa temporalmente a pull_request y vuelve antes de mergear.

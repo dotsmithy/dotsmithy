@@ -8,14 +8,15 @@ por qué están así. Lo básico para abrir tu primer PR está en
 
 | Rama | Qué contiene |
 | --- | --- |
-| `main` | Solo versiones publicadas, cada una con su tag (`v1.0.0`, `v1.1.0`...). Es lo que instala el instalador y lo que enseña la web de la documentación |
-| `next` | La integración: aquí se juntan los cambios de la próxima versión. Es la rama por defecto |
+| `main` | Los cambios de la próxima versión, siempre en verde. Es la rama por defecto y la única permanente |
 | `feat/<slug>` | Tu trabajo: funcionalidades, arreglos, documentación, CI... |
 
-Tu rama sale de **`main`** y tu PR va a **`next`**. Salir de `main` hace que tu rama
-lleve solo tu cambio, sin arrastrar lo que hay en `next` y aún no se ha publicado.
-Si necesitas algo que solo está en `next`, mergea `next` en tu rama
-(`git merge origin/next`) cuando te haga falta.
+Tu rama sale de **`main`** y tu PR vuelve a **`main`**.
+
+Lo publicado no es una rama: son los **tags** (`v1.0.0`, `v1.1.0`...). Es lo que
+instala el instalador y lo que enseña la web de la documentación. Lo que entra en
+`main` sale en la siguiente versión, así que cada PR tiene que dejarlo todo listo
+para publicarse: nada a medias.
 
 El tipo de cambio no va en el nombre de la rama: lo dice el título del PR. Por eso
 todo es `feat/`.
@@ -24,9 +25,18 @@ todo es `feat/`.
 
 ### Cómo se mergean
 
-Los PRs a `next` se mergean con **squash**: todos los commits de tu rama se quedan en
-uno. Así que no te preocupes por los commits intermedios ("wip", "arreglo el
-test"...): lo que cuenta es el PR.
+Los PRs se mergean con **squash**: todos los commits de tu rama se quedan en uno. Así
+que no te preocupes por los commits intermedios ("wip", "arreglo el test"...): lo que
+cuenta es el PR.
+
+Y no se mergean directamente, sino a través de una **cola de merge**. Cuando tu PR
+está listo, quien mantiene el repo lo pone en la cola y GitHub vuelve a pasar los
+checks sobre `main` más los PRs que lleva delante. Si salen en verde, entra solo; así
+dos PRs que van bien por separado y mal juntos no rompen `main`.
+
+Por eso **no hace falta que tengas la rama al día** con `main`. Solo te tocará
+actualizarla si hay un conflicto o si tu PR falla en la cola: en ese caso sale de
+ella, sigue abierto y, cuando lo arregles, se vuelve a encolar.
 
 ### El título
 
@@ -49,7 +59,7 @@ título), así que puedes extenderte lo que haga falta.
 
 Si el PR resuelve una issue, pon la palabra clave en la descripción: `Fix #N` para
 un fallo, `Resolve #N` para una mejora. La issue se cierra sola al mergear en
-`next`.
+`main`.
 
 ### Draft: cuando aún no está para revisar
 
@@ -69,17 +79,12 @@ Para mergear, el PR tiene que estar en verde en todos estos checks:
 - `shellcheck (shim)`: el instalador y los scripts del repo.
 - `plantilla`: el `dots` de tu PR valida la plantilla de `template/`.
 - `título Conventional Commit`: el título del PR.
-- `origen de PR a main`: a `main` no se llega desde una rama `feat/`.
 
 Cómo pasar los tests en local, antes de abrir el PR:
 [el entorno de desarrollo](development.md).
 
 Si es tu primer PR en el repo, los checks esperan a que alguien del proyecto les dé
 permiso para arrancar.
-
-Además, la rama tiene que estar **al día** con `next`. Si alguien mergea antes que
-tú, GitHub te pedirá ponerla al día: si no hay conflictos, basta con el botón
-**Update branch**; si los hay, se resuelven en tu rama.
 
 ### Labels de área
 
