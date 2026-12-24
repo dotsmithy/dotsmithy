@@ -8,7 +8,7 @@
 # Los rc (tags con '-') no se sincronizan.
 #
 # A mano (workflow_dispatch) sirve para probar y para resincronizar una versión ya
-# publicada. Por defecto va en seco (dry_run): enseña el diff y no sube nada.
+# publicada. Por defecto es un dry-run: enseña el diff y no sube nada.
 #
 # Escribe en el espejo con la GitHub App de la organización (dotsmithy-template-sync),
 # instalada solo en content-template. Su ruleset solo deja actualizar main y crear
@@ -25,7 +25,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: "En seco: enseñar el diff sin subir nada"
+        description: "Dry-run: enseñar el diff sin subir nada"
         required: false
         type: boolean
         default: true
@@ -52,7 +52,7 @@ jobs:
             echo "::error::'$TAG' no es una versión final (vX.Y.Z). Los rc no se sincronizan."
             exit 1
           fi
-          echo "Versión: $TAG · en seco: ${DRY_RUN:-false}"
+          echo "Versión: $TAG · dry-run: ${DRY_RUN:-false}"
 
       # Token de corta duración de la App, limitado al repo espejo.
       - name: token de la App
@@ -113,7 +113,7 @@ jobs:
           fi
 
           if [ "$DRY_RUN" = true ]; then
-            echo "En seco: esto es lo que se subiría para $TAG."
+            echo "Dry-run: esto es lo que se subiría para $TAG."
             if [ "$changes" = true ]; then git diff --cached --stat; git diff --cached; else echo "(sin cambios de contenido, solo el tag)"; fi
             exit 0
           fi

@@ -7,6 +7,9 @@
 #
 # El push a main repite lo que ya probó la cola, pero deja la caché de Go en main,
 # que es de donde la pueden leer los PRs.
+#
+# También lo llama «Publicar versión» (workflow_call), para probar el commit exacto que
+# se va a publicar. Fuera de ahí «ref» va vacío, y el checkout coge lo de siempre.
 name: CI
 
 on:
@@ -14,6 +17,12 @@ on:
   merge_group:
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit que se prueba"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -24,6 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -50,6 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - name: shellcheck + sintaxis
         run: |
           # Lint de todos los scripts .sh versionados (shim, integración, lab…).
@@ -63,6 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -112,6 +127,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
