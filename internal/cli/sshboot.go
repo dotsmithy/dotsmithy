@@ -74,8 +74,7 @@ func ensureSSHKey(ph *ui.Phase) (string, error) {
 	comment := "dotsmithy@" + hostname
 	ph.Line(ui.Info, "no tienes clave SSH; te genero una (ed25519)")
 	cmd := exec.Command("ssh-keygen", "-t", "ed25519", "-N", "", "-C", comment, "-f", keyPath)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	ph.Attach(cmd)
 	if err := ph.Block("ssh-keygen", cmd.Run); err != nil {
 		return "", fmt.Errorf("no he podido generar la clave SSH: %w", err)
 	}

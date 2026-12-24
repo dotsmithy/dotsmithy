@@ -138,4 +138,29 @@ No es parte de tu contenido, pero viene bien saberlo:
 | --- | --- |
 | El contenido, si lo clonó `dots init --remote` | `~/.local/share/dots/content` (respeta `XDG_DATA_HOME`) |
 | El estado local (perfil y ruta del contenido) | `~/.config/dots/state.yaml` (respeta `XDG_CONFIG_HOME`) |
+| Tus preferencias (iconos y barra) | `~/.config/dots/config.yaml` (respeta `XDG_CONFIG_HOME`) |
+| El log de cada ejecución, los 20 últimos | `~/.local/state/dots/logs/` (respeta `XDG_STATE_HOME`) |
 | Respaldos de `dots link --backup` | Junto al original, como `<fichero>.dots-bak` |
+
+### Tus preferencias: `config.yaml`
+
+Es opcional y puedes editarlo a mano. A diferencia de `dots.yaml`, no va en tu
+contenido: es de cada máquina.
+
+| Campo | Valores | Por defecto | Para qué |
+| --- | --- | --- | --- |
+| `icons` | `emoji`, `symbols` | `symbols` | Los iconos de la salida. Si falta, `dots init` y `dots update` te preguntan cuáles prefieres. |
+| `bar` | `true`, `false` | `true` | La barra fija de abajo, con la fase en curso. |
+
+La variable de entorno `DOTS_ICONS` admite los mismos valores que `icons` y manda
+sobre el fichero.
+
+### El log
+
+Lo dejan `init`, `update`, `link`, `add` y `externals`, salvo con `--dry-run`. Lleva lo
+mismo que cuenta `dots` en la terminal, con la hora en cada línea y la lista completa
+de lo que ya estaba al día.
+
+Lo que escriben los hooks, `dnf` y `git` solo está si la salida de `dots` no iba a una
+terminal (en un cron, por ejemplo). En una terminal escriben directamente en ella, y
+el log dice qué se lanzó, cuánto tardó y cómo acabó.

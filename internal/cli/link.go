@@ -42,10 +42,10 @@ init). Si no hay estado ni flags, no puede saber qué perfil aplicar.`,
 			if err != nil {
 				return err
 			}
-			run := newPrinter().Start(ui.Options{Command: "dots link", Phases: []string{phaseLinks}, DryRun: dryRun})
+			run := startRun(ui.Options{Command: "dots link", Phases: []ui.PhaseName{phaseLinks}, DryRun: dryRun}, profile)
 			m, err := loadManifestForProfile(contentDir, profile, run.Warn)
 			if err != nil {
-				return err
+				return run.Finish(err)
 			}
 			return run.Finish(applyStow(run.Next(), m, contentDir, profile, backup))
 		},

@@ -86,8 +86,7 @@ func runPrivileged(ph *ui.Phase, name string, args ...string) error {
 	}
 	cmd := exec.Command(name, args...)
 	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	ph.Attach(cmd)
 	if err := ph.Block(name+" "+strings.Join(args, " "), cmd.Run); err != nil {
 		return fmt.Errorf("falló «%s %s»: %w", name, strings.Join(args, " "), err)
 	}

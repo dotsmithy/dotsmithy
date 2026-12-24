@@ -10,15 +10,28 @@ import (
 	"time"
 )
 
-// fakePrinter crea un Printer sobre buffers, con un reloj que avanza 1,5 s cada
-// vez que se mira (Start lo mira una vez y Finish otra).
+// names crea nombres de fase sin emoji.
+func names(list ...string) []PhaseName {
+	var out []PhaseName
+	for _, n := range list {
+		out = append(out, PhaseName{Name: n})
+	}
+	return out
+}
+
+// fakePrinter crea un Printer sobre buffers, con un reloj parado: todo pasa 1,5 s
+// después de Start.
 func fakePrinter(verbose bool) (p *Printer, out, errw *bytes.Buffer) {
 	out, errw = &bytes.Buffer{}, &bytes.Buffer{}
 	p = NewPrinter(out, errw, verbose)
-	clock := time.Unix(0, 0)
+	start := time.Unix(0, 0)
+	started := false
 	p.now = func() time.Time {
-		clock = clock.Add(1500 * time.Millisecond)
-		return clock
+		if !started {
+			started = true
+			return start
+		}
+		return start.Add(1500 * time.Millisecond)
 	}
 	return p, out, errw
 }
@@ -32,7 +45,7 @@ func wantOutput(t *testing.T, got, want string) {
 
 func TestRunQueVaBien(t *testing.T) {
 	p, out, errw := fakePrinter(false)
-	run := p.Start(Options{Command: "dots update", Phases: []string{"Enlaces", "Paquetes"}, Success: "todo aplicado"})
+	run := p.Start(Options{Command: "dots update", Phases: names("Enlaces", "Paquetes"), Success: "todo aplicado"})
 
 	ph := run.Next()
 	ph.Line(New, "/a -> /b")
@@ -66,7 +79,7 @@ listo: todo aplicado en 1,5 s.
 
 func TestRunQueFalla(t *testing.T) {
 	p, out, errw := fakePrinter(false)
-	run := p.Start(Options{Command: "dots update", Phases: []string{"Enlaces", "Hooks", "Paquetes"}, Hint: "vuelve a lanzarlo"})
+	run := p.Start(Options{Command: "dots update", Phases: names("Enlaces", "Hooks", "Paquetes"), Hint: "vuelve a lanzarlo"})
 	run.Next().End(Same, "3 ya al día")
 	cause := run.Next().Block("20-roto.sh", func() error { return exec.Command("false").Run() })
 
@@ -97,7 +110,7 @@ vuelve a lanzarlo
 
 func TestRunQueFallaEnLaPrimeraFaseNoSugiereRepetir(t *testing.T) {
 	p, _, errw := fakePrinter(false)
-	run := p.Start(Options{Phases: []string{"Contenido", "Enlaces"}, Hint: "vuelve a lanzarlo"})
+	run := p.Start(Options{Phases: names("Contenido", "Enlaces"), Hint: "vuelve a lanzarlo"})
 	run.Next()
 	p.Failure(run.Finish(errors.New("sin red")))
 	if strings.Contains(errw.String(), "vuelve a lanzarlo") {
@@ -107,7 +120,7 @@ func TestRunQueFallaEnLaPrimeraFaseNoSugiereRepetir(t *testing.T) {
 
 func TestAvisosNoHacenFallarPeroSeVen(t *testing.T) {
 	p, out, errw := fakePrinter(false)
-	run := p.Start(Options{Command: "dots update", Phases: []string{"Contenido", "Externals"}})
+	run := p.Start(Options{Command: "dots update", Phases: names("Contenido", "Externals")})
 	ph := run.Next()
 	run.Warn("tienes hooks en la raíz")
 	ph.End(Same, "sin cambios")
@@ -135,14 +148,14 @@ func TestAvisosNoHacenFallarPeroSeVen(t *testing.T) {
 
 func TestUnaSolaFaseNoLlevaNumeroNiTabla(t *testing.T) {
 	p, out, _ := fakePrinter(false)
-	run := p.Start(Options{Command: "dots link", Phases: []string{"Enlaces"}})
+	run := p.Start(Options{Command: "dots link", Phases: names("Enlaces")})
 	run.Next().End(Done, "1 nuevo")
 	_ = run.Finish(nil)
 	wantOutput(t, out.String(), "Enlaces\n\nlisto: 1 nuevo, en 1,5 s.\n")
 
 	// Y si falla, el error sale tal cual, sin decir la fase.
 	p, _, errw := fakePrinter(false)
-	run = p.Start(Options{Phases: []string{"Enlaces"}})
+	run = p.Start(Options{Phases: names("Enlaces")})
 	run.Next()
 	p.Failure(run.Finish(errors.New("hay 1 conflicto")))
 	wantOutput(t, errw.String(), "ups, algo ha fallado: hay 1 conflicto\n")
@@ -150,7 +163,7 @@ func TestUnaSolaFaseNoLlevaNumeroNiTabla(t *testing.T) {
 
 func TestDryRunLoDiceAlEmpezarYAlAcabar(t *testing.T) {
 	p, out, _ := fakePrinter(false)
-	run := p.Start(Options{Command: "dots init", Phases: []string{"Contenido", "Enlaces"}, DryRun: true})
+	run := p.Start(Options{Command: "dots init", Phases: names("Contenido", "Enlaces"), DryRun: true})
 	run.Next().End(Info, "lo clonaría")
 	run.Skip("no puedo previsualizarlo")
 	_ = run.Finish(nil)
@@ -169,7 +182,7 @@ dry-run: no he tocado nada.
 
 func TestVerboseEnsenaLoQueYaEstaba(t *testing.T) {
 	p, out, _ := fakePrinter(true)
-	ph := p.Start(Options{Phases: []string{"Enlaces"}}).Next()
+	ph := p.Start(Options{Phases: names("Enlaces")}).Next()
 	ph.Same("/c")
 	ph.SameTotal()
 	wantOutput(t, out.String(), "Enlaces\n  = /c\n  = 1 ya al día\n")

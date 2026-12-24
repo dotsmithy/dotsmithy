@@ -35,13 +35,14 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 				return err
 			}
 
-			run := newPrinter().Start(ui.Options{
+			askIcons(true)
+			run := startRun(ui.Options{
 				Command: "dots update",
 				Phases:  updatePhases(),
 				DryRun:  dryRun,
 				Success: "todo aplicado",
 				Hint:    "Cuando lo arregles, vuelve a lanzar «dots update»: lo que ya está hecho no se repite, salvo los hooks.",
-			})
+			}, profile)
 			return run.Finish(func() error {
 				// 1) Traer los cambios del contenido (si es un repo git).
 				ph := run.Next()
@@ -88,8 +89,7 @@ func pullContent(ph *ui.Phase, contentDir string) (pullResult, error) {
 	}
 	before := gitOutput(contentDir, "rev-parse", "HEAD")
 	cmd := exec.Command("git", "-C", contentDir, "pull", "--ff-only")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	ph.Attach(cmd)
 	if err := ph.Block("git pull --ff-only", cmd.Run); err != nil {
 		return pullResult{}, fmt.Errorf("no he podido hacer pull del contenido: %w", err)
 	}

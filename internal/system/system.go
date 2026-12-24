@@ -86,7 +86,7 @@ func Apply(entries []manifest.SystemFile, contentDir string, dryRun bool, ph *ui
 		// Validación anti-lockout: sobre una copia temporal, antes de escribir.
 		if a.Validate != "" {
 			err := ph.Block("validando "+a.Src, func() error {
-				return runValidate(a.Src, a.Validate)
+				return runValidate(ph, a.Src, a.Validate)
 			})
 			if err != nil {
 				return err
@@ -100,7 +100,7 @@ func Apply(entries []manifest.SystemFile, contentDir string, dryRun bool, ph *ui
 			ph.Line(ui.New, fmt.Sprintf("%s %s -> %s", verb, a.Src, a.Dest))
 			continue
 		}
-		if err := ph.Block(describe(a), func() error { return writeAction(a) }); err != nil {
+		if err := ph.Block(describe(a), func() error { return writeAction(ph, a) }); err != nil {
 			return err
 		}
 		ph.Tally(ui.New)
@@ -123,10 +123,10 @@ func describe(a Action) string {
 }
 
 // writeAction hace la escritura privilegiada de una acción.
-func writeAction(a Action) error {
+func writeAction(ph *ui.Phase, a Action) error {
 	switch a.Op {
 	case OpSymlink:
-		return runPrivileged("ln", "-sfn", a.Src, a.Dest)
+		return runPrivileged(ph, "ln", "-sfn", a.Src, a.Dest)
 	case OpCopy:
 		// Copiamos a un temporal EN EL MISMO directorio del destino (para que el
 		// move sea atómico dentro del mismo sistema de ficheros) y luego movemos.
@@ -136,10 +136,10 @@ func writeAction(a Action) error {
 			args = append(args, "-m", a.Mode)
 		}
 		args = append(args, "-o", a.User, "-g", a.Group, a.Src, tmp)
-		if err := runPrivileged(args[0], args[1:]...); err != nil {
+		if err := runPrivileged(ph, args[0], args[1:]...); err != nil {
 			return err
 		}
-		return runPrivileged("mv", "-f", tmp, a.Dest)
+		return runPrivileged(ph, "mv", "-f", tmp, a.Dest)
 	}
 	return nil
 }
@@ -147,7 +147,7 @@ func writeAction(a Action) error {
 // runValidate copia el origen a un temporal y corre ahí el comando de validación
 // ({file} se sustituye por la ruta temporal). Si falla, devuelve error nombrando
 // el fichero: así nunca se instala un /etc roto.
-func runValidate(src, tmpl string) error {
+func runValidate(ph *ui.Phase, src, tmpl string) error {
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return fmt.Errorf("no he podido leer %q para validar: %w", src, err)
@@ -165,8 +165,7 @@ func runValidate(src, tmpl string) error {
 
 	cmdline := strings.ReplaceAll(tmpl, "{file}", tmp.Name())
 	cmd := exec.Command("bash", "-c", cmdline)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	ph.Attach(cmd)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("la validación de %q falló (%s): %w; no lo instalo", src, cmdline, err)
 	}
@@ -219,15 +218,14 @@ func splitOwner(owner string) (user, group string) {
 
 // runPrivileged ejecuta un comando que necesita root. Si ya somos root lo lanza
 // tal cual; si no, lo antepone con sudo.
-func runPrivileged(name string, args ...string) error {
+func runPrivileged(ph *ui.Phase, name string, args ...string) error {
 	if os.Geteuid() != 0 {
 		args = append([]string{name}, args...)
 		name = "sudo"
 	}
 	cmd := exec.Command(name, args...)
 	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	ph.Attach(cmd)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("falló «%s %s»: %w", name, strings.Join(args, " "), err)
 	}

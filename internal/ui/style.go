@@ -35,27 +35,38 @@ const (
 	reset  = "\x1b[0m"
 )
 
-// look es cómo se pinta un estado.
+// look es cómo se pinta un estado: el símbolo, el emoji que lo sustituye si se han
+// elegido emojis, y el color. Los emojis son todos de ancho doble y sin variantes,
+// para que las columnas cuadren en cualquier terminal.
 type look struct {
 	symbol string
+	emoji  string
 	color  string
 }
 
 var looks = map[State]look{
-	Info:    {"·", ""},
-	Done:    {"✓", green},
-	Same:    {"=", dim},
-	New:     {"+", green},
-	Changed: {"~", yellow},
-	Warn:    {"!", yellow},
-	Fail:    {"✗", red},
-	None:    {"-", dim},
+	Info:    {"·", "🔹", ""},
+	Done:    {"✓", "✅", green},
+	Same:    {"=", "💤", dim},
+	New:     {"+", "✨", green},
+	Changed: {"~", "🔄", yellow},
+	Warn:    {"!", "🚧", yellow},
+	Fail:    {"✗", "❌", red},
+	None:    {"-", "➖", dim},
 }
 
-// stream es una salida (stdout o stderr) y si admite color.
+// PhaseName es el nombre de una fase y el emoji que lo acompaña, si se usan.
+type PhaseName struct {
+	Name  string
+	Emoji string
+}
+
+// stream es una salida (stdout, stderr o el log) y cómo se escribe en ella.
 type stream struct {
 	w     io.Writer
 	color bool
+	emoji bool
+	log   bool
 }
 
 // newStream decide si w admite color: solo en una terminal de verdad, sin
@@ -80,9 +91,39 @@ func (s stream) paint(text string, styles ...string) string {
 	return codes + text + reset
 }
 
-// symbol devuelve el símbolo de un estado, con su color.
-func (s stream) symbol(st State) string {
-	return s.paint(looks[st].symbol, looks[st].color)
+// icon devuelve el icono de un estado, sin color.
+func (s stream) icon(st State) string {
+	if s.emoji {
+		return looks[st].emoji
+	}
+	return looks[st].symbol
+}
+
+// symbol devuelve el icono de un estado, con su color.
+func (s stream) symbol(st State) string { return s.paint(s.icon(st), looks[st].color) }
+
+// title devuelve el nombre de una fase, con su emoji si se usan.
+func (s stream) title(n PhaseName) string {
+	if s.emoji && n.Emoji != "" {
+		return n.Emoji + " " + n.Name
+	}
+	return n.Name
+}
+
+// CanEmoji indica si la terminal podría pintar emojis: hace falta UTF-8, y la
+// consola de Linux no los tiene. Que se vean bien depende de la fuente, y eso solo
+// lo sabe quien la mira.
+func CanEmoji() bool {
+	if t := os.Getenv("TERM"); t == "" || t == "dumb" || t == "linux" {
+		return false
+	}
+	for _, name := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		// Manda la primera que esté definida, como en el resto del sistema.
+		if v := strings.ToLower(os.Getenv(name)); v != "" {
+			return strings.Contains(v, "utf-8") || strings.Contains(v, "utf8")
+		}
+	}
+	return false
 }
 
 // Count escribe una cantidad con su palabra en singular o en plural.

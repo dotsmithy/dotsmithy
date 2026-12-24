@@ -105,11 +105,11 @@ func TestRunValidate(t *testing.T) {
 	writeFile(t, src, "clave = valor\n")
 
 	// Validación que pasa.
-	if err := runValidate(src, "grep -q clave {file}"); err != nil {
+	if err := runValidate(nil, src, "grep -q clave {file}"); err != nil {
 		t.Errorf("no esperaba error en validación que pasa: %v", err)
 	}
 	// Validación que falla: debe nombrar el fichero.
-	err := runValidate(src, "grep -q ausente {file}")
+	err := runValidate(nil, src, "grep -q ausente {file}")
 	if err == nil {
 		t.Fatal("esperaba error en validación que falla")
 	}

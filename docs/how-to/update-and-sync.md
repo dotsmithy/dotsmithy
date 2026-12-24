@@ -37,9 +37,10 @@ Trae los cambios del repo y vuelve a aplicarlo todo, en este orden:
 Todo es repetible: si algo ya está bien, no lo toca. Si quieres ver qué haría sin
 hacer nada, añade `--dry-run`.
 
-Mientras trabaja, `dots` va diciendo por qué fase va (`[5/7] Paquetes`). Lo que
-queda entre `┌` y `└` no lo escribe `dots`, sino el programa que ha lanzado: un hook,
-`dnf`, `git`... Al terminar, un resumen dice qué ha pasado en cada fase:
+Mientras trabaja, `dots` va diciendo por qué fase va (`[5/7] Paquetes`), también en
+una barra fija al final de la terminal. Lo que queda entre `┌` y `└` no lo escribe
+`dots`, sino el programa que ha lanzado: un hook, `dnf`, `git`... Al terminar, un
+resumen dice qué ha pasado en cada fase:
 
 ```text
 ── Resumen de dots update ──
@@ -70,6 +71,15 @@ Los símbolos significan esto:
 De lo que ya estaba al día solo ves cuántos son. Para ver la lista, añade
 `--verbose`. Y si no quieres colores, define `NO_COLOR`:
 `NO_COLOR=1 dots update`.
+
+> [!TIP]
+> ¿Prefieres emojis? Pon `icons: emoji` en `~/.config/dots/config.yaml`. Ahí también
+> puedes quitar la barra, con `bar: false`
+> ([todas las preferencias](../reference/content-layout.md#tus-preferencias-configyaml)).
+
+Cada `dots update` deja además un log en `~/.local/state/dots/logs/`. Si algo falla o
+hay avisos, `dots` te dice cuál es
+([qué lleva el log](../reference/content-layout.md#el-log)).
 
 > [!WARNING]
 > `dots update` hace un `git pull` que solo avanza (`--ff-only`). Si tienes
