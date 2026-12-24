@@ -98,4 +98,5 @@ versión has pasado. Tu perfil y tu contenido no se tocan. Después, un
 
 - [Añadir un dotfile](add-a-dotfile.md)
 - [Instalar paquetes](manage-packages.md)
+- [Comprobar una descarga](verify-a-download.md)
 - [Comandos](../reference/commands/README.md)

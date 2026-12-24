@@ -1,9 +1,14 @@
 # Release de dotsmithy: al empujar un tag semver (vX.Y.Z), goreleaser empaqueta
-# y publica los binarios (linux amd64 + arm64) en la Release de GitHub.
+# los binarios (linux amd64 + arm64) y los sube a la Release de GitHub.
+#
+# La Release se crea en borrador y solo se publica después de firmar los paquetes
+# (la firma dice de qué repo, workflow y commit salieron). Si algo
+# falla por el camino, se queda en borrador: no sale ninguna versión sin firmar.
+# Para reintentar basta con relanzar el workflow, que sustituye ese borrador.
 #
 # Lanzado a mano (workflow_dispatch) es un ensayo: empaqueta en modo snapshot y
-# NO publica nada. Sirve para comprobar el pipeline (p.ej. tras subir de versión
-# las actions) sin tener que sacar una release.
+# NO publica nada, tampoco firmas. Sirve para comprobar el pipeline (p.ej.
+# tras subir de versión las actions) sin tener que sacar una release.
 name: Release
 
 on:
@@ -13,6 +18,10 @@ on:
 
 permissions:
   contents: write
+  # Para firmar los paquetes: la identidad del workflow, que es con lo que se firma,
+  # y permiso para guardar la firma en GitHub.
+  id-token: write
+  attestations: write
 
 jobs:
   goreleaser:
@@ -48,3 +57,23 @@ jobs:
           args: ${{ github.event_name == 'workflow_dispatch' && 'release --snapshot --clean' || 'release --clean' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # checksums.txt lista los paquetes que acaba de generar goreleaser, así que no hay
+      # que mantener otra lista aquí.
+      - name: firmar los paquetes
+        if: github.event_name == 'push'
+        uses: actions/attest@v4
+        with:
+          subject-checksums: ./dist/checksums.txt
+      # Con el borrador, "latest" ya no lo decide goreleaser: se dice aquí. Solo una
+      # versión final pasa a ser la última, que es la que baja el instalador. Lo de
+      # pre-release ya viene marcado en el borrador (release.prerelease: auto).
+      - name: publicar la Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) latest=false ;;
+            *) latest=true ;;
+          esac
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest="$latest"
