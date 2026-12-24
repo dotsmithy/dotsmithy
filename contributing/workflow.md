@@ -1,8 +1,48 @@
 # Cómo se trabaja en el repo
 
-Esta guía cuenta cómo van las ramas, los pull requests y las issues en dotsmithy, y
-por qué están así. Lo básico para abrir tu primer PR está en
+Esta guía cuenta cómo van el fork, las ramas, los pull requests y las issues en
+dotsmithy, y por qué están así. Lo básico para abrir tu primer PR está en
 [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Trabajar desde un fork
+
+Para contribuir no necesitas permisos en el repo: trabajas en tu copia (un **fork**) y
+desde ahí abres el PR.
+
+1. Haz el fork con el botón **Fork** de
+   [GitHub](https://github.com/dotsmithy/dotsmithy) y clónalo. Añade también el repo
+   original, que por costumbre se llama `upstream`:
+
+   ```sh
+   git clone https://github.com/<tu-usuario>/dotsmithy.git
+   cd dotsmithy
+   git remote add upstream https://github.com/dotsmithy/dotsmithy.git
+   ```
+
+2. Saca tu rama del `main` original, no del de tu fork, que se va quedando atrás:
+
+   ```sh
+   git fetch upstream
+   git switch --no-track -c feat/<slug> upstream/main
+   ```
+
+3. Haz tu cambio, commitéalo y súbelo a tu fork:
+
+   ```sh
+   git push -u origin feat/<slug>
+   ```
+
+   GitHub te contesta con un enlace para abrir el PR. La base es `main` de
+   `dotsmithy/dotsmithy`, que es la que te propone.
+
+Una vez abierto, **no hace falta que tengas la rama al día** con `main`. Solo te tocará
+si hay un conflicto o si el PR [falla en la cola](#cómo-se-mergean):
+
+```sh
+git fetch upstream
+git merge upstream/main
+git push
+```
 
 ## Las ramas
 
@@ -10,6 +50,7 @@ por qué están así. Lo básico para abrir tu primer PR está en
 | --- | --- |
 | `main` | Los cambios de la próxima versión, siempre en verde. Es la rama por defecto y la única permanente |
 | `feat/<slug>` | Tu trabajo: funcionalidades, arreglos, documentación, CI... |
+| `hotfix/<slug>` | Un arreglo urgente de lo publicado ([más abajo](#arreglar-un-fallo)) |
 
 Tu rama sale de **`main`** y tu PR vuelve a **`main`**.
 
@@ -18,8 +59,29 @@ instala el instalador y lo que enseña la web de la documentación. Lo que entra
 `main` sale en la siguiente versión, así que cada PR tiene que dejarlo todo listo
 para publicarse: nada a medias.
 
-El tipo de cambio no va en el nombre de la rama: lo dice el título del PR. Por eso
+El tipo de cambio no va en el nombre de la rama: lo dice el título del PR. Por eso casi
 todo es `feat/`.
+
+Si ves ramas de la forma `<funcionalidad>/...`, son de funcionalidades largas que lleva
+quien mantiene el repo: tú no las necesitas.
+
+### Arreglar un fallo
+
+Lo normal es que un arreglo vaya como cualquier otro cambio: rama `feat/<slug>` desde
+`main`, PR a `main`, y sale en la siguiente versión.
+
+Si crees que el fallo puede ser crítico o urgente, dilo en la issue y ahí decidimos si
+es un **hotfix**. En ese caso solo cambia de dónde sale la rama: del **último tag
+publicado** en vez de `main`, para poder publicar el arreglo sin arrastrar lo que aún no
+ha salido:
+
+```sh
+git fetch upstream --tags
+git switch -c hotfix/<slug> v1.0.0   # pon aquí la última versión
+```
+
+Un check comprueba que sale de donde toca. No mezcles `main` en esa rama: si hay un
+conflicto, dilo en el PR y lo vemos.
 
 ## Los pull requests
 
@@ -34,9 +96,8 @@ está listo, quien mantiene el repo lo pone en la cola y GitHub vuelve a pasar l
 checks sobre `main` más los PRs que lleva delante. Si salen en verde, entra solo; así
 dos PRs que van bien por separado y mal juntos no rompen `main`.
 
-Por eso **no hace falta que tengas la rama al día** con `main`. Solo te tocará
-actualizarla si hay un conflicto o si tu PR falla en la cola: en ese caso sale de
-ella, sigue abierto y, cuando lo arregles, se vuelve a encolar.
+Si tu PR falla en la cola, sale de ella y sigue abierto. Cuando lo arregles, se vuelve
+a encolar.
 
 ### El título
 
@@ -74,11 +135,15 @@ si está terminado pero va en una versión posterior.
 
 Para mergear, el PR tiene que estar en verde en todos estos checks:
 
-- `build + test`: compila, `go vet` y `go test`.
+- `build + test`: compila, `go vet` y `go test`. También falla si has cambiado la ayuda
+  de un comando y no has regenerado la referencia (`devbox run docs`).
 - `integración (Fedora)`: el binario real en una Fedora limpia.
 - `shellcheck (shim)`: el instalador y los scripts del repo.
 - `plantilla`: el `dots` de tu PR valida la plantilla de `template/`.
 - `título Conventional Commit`: el título del PR.
+
+Si tocas `docs/`, corre además `construir la web`, que falla si hay un enlace roto. En
+local es `devbox run site-build`.
 
 Cómo pasar los tests en local, antes de abrir el PR:
 [el entorno de desarrollo](development.md).
@@ -94,13 +159,13 @@ los pongas tú.
 
 ## Las issues
 
-Si encuentras un fallo o se te ocurre una mejora, abre una
-[issue](https://github.com/dotsmithy/dotsmithy/issues). Cuéntalo con un ejemplo: qué
-comando, qué esperabas y qué ha pasado.
+Si es un fallo, cuéntalo con un ejemplo: qué comando has lanzado, qué esperabas, qué ha
+pasado y qué versión tienes (`dots --version`). Si es una mejora, qué quieres hacer y por
+qué hoy no puedes.
 
-Desde ahí se clasifica: entra en el **milestone** de la versión en la que va a salir
-(`v1.0`, `v1.1`...) o se queda en `backlog` si aún no tiene versión. Las
-funcionalidades grandes son **épicas**: issues con el label `epic` y sus
+Desde ahí la clasifica quien mantiene el repo: entra en el **milestone** de la versión
+en la que va a salir (`v1.1`, `v1.2`...) o se queda en `backlog` si aún no tiene
+versión. Las funcionalidades grandes son **épicas**: issues con el label `epic` y sus
 **sub-issues** colgadas.
 
 ## La plantilla de contenido

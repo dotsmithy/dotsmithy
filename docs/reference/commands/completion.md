@@ -9,7 +9,7 @@ Mira la ayuda de cada subcomando para ver cómo usar el script generado.
 
 ## Uso
 
-```
+```text
 dots completion [comando]
 ```
 

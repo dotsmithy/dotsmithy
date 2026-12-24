@@ -23,7 +23,7 @@ Abre una shell nueva para que surta efecto.
 
 ## Uso
 
-```
+```text
 dots completion bash
 ```
 

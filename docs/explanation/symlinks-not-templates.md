@@ -11,7 +11,7 @@ Parece lo obvio, pero no todos los gestores de dotfiles lo hacen así.
 Otra forma muy extendida es guardar en el repo **plantillas** y que la herramienta
 genere los ficheros finales. Algo así:
 
-```
+```text
 # en el repo: .gitconfig.tmpl
 [user]
     email = {{ if eq .machine "trabajo" }}yo@empresa.com{{ else }}yo@casa.net{{ end }}

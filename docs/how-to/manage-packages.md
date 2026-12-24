@@ -39,7 +39,7 @@ git add . && git commit -m "Añade ripgrep y fzf" && git push
 Las listas son ficheros de texto en `<capa>/packages/dnf.txt`, un paquete por
 línea:
 
-```
+```text
 # Herramientas de terminal
 ripgrep
 fzf        # buscador difuso

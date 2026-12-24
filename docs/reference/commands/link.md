@@ -17,7 +17,7 @@ init). Si no hay estado ni flags, no puede saber qué perfil aplicar.
 
 ## Uso
 
-```
+```text
 dots link [opciones]
 ```
 

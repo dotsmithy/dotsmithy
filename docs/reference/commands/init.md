@@ -23,7 +23,7 @@ cosa, ves el error tal cual lo da git.
 
 ## Uso
 
-```
+```text
 dots init [opciones]
 ```
 

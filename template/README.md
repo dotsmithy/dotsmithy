@@ -21,7 +21,7 @@ todo tuyo.
 
 ## Qué trae
 
-```
+```text
 dots.yaml        el manifiesto: perfiles, dimensiones y lo que no es un fichero
 shared/          lo común a todas tus máquinas
 ux/desktop/      solo para máquinas con escritorio

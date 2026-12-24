@@ -24,7 +24,7 @@ editar algo que no es tu fichero de verdad (de eso va
 
 En dotsmithy, cada máquina se monta apilando capas, siempre en el mismo orden:
 
-```
+```text
 shared  →  una capa por cada dimensión  →  machines/<máquina>
 ```
 

@@ -112,7 +112,7 @@ Mientras trabaja, te va contando lo que hace. Es esto, en orden:
 
 Abre una terminal nueva. Te recibe esto:
 
-```
+```text
 🔨 dotsmithy 1.0.0 · perfil laptop (máquina laptop, ux=desktop)
 ```
 

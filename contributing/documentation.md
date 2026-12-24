@@ -7,7 +7,7 @@ GitHub y en la web.
 
 Si es un cambio pequeño (una errata, una frase que no se entiende), no hace falta
 que te la leas entera: con el [tono](#tono-y-estilo) y la
-[checklist](#checklist-antes-de-abrir-la-pr) vas bien.
+[checklist](#checklist-antes-de-abrir-el-pr) vas bien.
 
 ## Dónde va cada cosa
 
@@ -25,7 +25,7 @@ Los **nombres de ficheros y carpetas van siempre en inglés** (`add-a-dotfile.md
 `profiles-and-layers.md`), aunque el contenido esté en castellano. Toda la
 documentación se escribe **en castellano**, el `README.md` incluido.
 
-Las ramas, los commits y las pull requests se cuentan en el
+Las ramas, los commits y los pull requests se cuentan en el
 [flujo de trabajo](workflow.md); aquí solo lo que es propio de la documentación.
 
 ## Los cuatro cuadrantes
@@ -153,7 +153,8 @@ llame de tres formas en tres páginas despista más que cualquier explicación m
   `NOTE` para un dato a tener en cuenta, `TIP` para un atajo, `WARNING` para algo
   que puede salir mal o tocar lo que no esperas (cambiar el hostname, sobrescribir
   un fichero). Con moderación: si todo es un aviso, nada lo es.
-- **Bloques de código siempre con lenguaje** (`sh`, `yaml`, `toml`...). Si el
+- **Bloques de código siempre con lenguaje** (`sh`, `yaml`, `toml`...), y `text` para
+  lo que no es código: un árbol de carpetas, una salida, un esquema. Si el
   bloque es solo para copiar y pegar, los comandos van sin `$` delante; el `$` se
   usa solo cuando el bloque mezcla un comando con su salida, para distinguirlos.
 - **Títulos con tilde sin miedo**: las anclas (`#qué-pasa-cuando-dos-capas-dicen-lo-mismo`)
@@ -209,7 +210,7 @@ devbox run site-serve   # en http://localhost:8000, se recarga sola
 devbox run site-build   # la misma comprobación que el CI
 ```
 
-## Checklist antes de abrir la PR
+## Checklist antes de abrir el PR
 
 - [ ] Cada página está en su cuadrante y hace una sola cosa.
 - [ ] Ficheros y carpetas con nombre en inglés; el texto, en castellano.

@@ -83,7 +83,7 @@ func page(c *cobra.Command) string {
 		b.WriteString(prose(long) + "\n\n")
 	}
 
-	b.WriteString("## Uso\n\n```\n")
+	b.WriteString("## Uso\n\n```text\n")
 	if c.Runnable() {
 		b.WriteString(useLine(c) + "\n")
 	}
