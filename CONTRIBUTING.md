@@ -5,7 +5,7 @@
 Lo básico para abrir un PR:
 
 - Tu rama sale de **`main`** y se llama **`feat/<algo-descriptivo>`**.
-- Tu PR va a **`next`**, la rama por defecto (GitHub te la propone sola).
+- Tu PR va también a **`main`**, la rama por defecto (GitHub te la propone sola).
 - El título del PR es un **Conventional Commit** en inglés (`feat: ...`, `fix: ...`,
   `docs: ...`). Un check lo comprueba.
 - Si aún no está para revisar, ábrelo como **Draft**.

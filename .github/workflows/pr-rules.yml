@@ -1,18 +1,18 @@
 # Reglas de los PR: comprobaciones baratas que sostienen el flujo de ramas.
 #
-# - Título: con squash, el título del PR es el commit que queda en next y el que
-#   sale en el changelog, así que tiene que ser un Conventional Commit. Se acepta
-#   también el tipo «release», que es el del PR next → main.
-# - Origen: a main solo llegan versiones (desde next) y arreglos urgentes (desde
-#   hotfix/*). Cualquier otro PR a main falla; los PR a otras ramas pasan sin más.
-#
-# Los dos jobs corren en todos los PR (también al editar el título), para que se
-# puedan exigir como checks obligatorios.
+# - Título: con squash, el título del PR es el commit que queda en main y el que
+#   sale en el changelog, así que tiene que ser un Conventional Commit. Es un check
+#   obligatorio, así que tiene que responder también en la cola de merge
+#   (merge_group). Ahí no hay título que leer y se da por bueno: ya se comprobó en
+#   el PR, que sin ese check en verde no entra en la cola.
+# - Hotfix: una rama hotfix/* tiene que salir de la última versión publicada, para
+#   que el arreglo no dependa de lo que haya en main sin publicar.
 name: Reglas de PR
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 
 permissions:
   contents: read
@@ -24,7 +24,10 @@ jobs:
     permissions:
       pull-requests: read
     steps:
+      # La condición va en el paso y no en el job, para que en la cola el check
+      # termine en verde de verdad y no como «saltado».
       - uses: amannn/action-semantic-pull-request@v6
+        if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -40,27 +43,37 @@ jobs:
             perf
             style
             revert
-            release
 
-  source:
-    name: origen de PR a main
+  hotfix:
+    name: origen de la rama hotfix
+    # Fuera de los PR hotfix/* (y en la cola, donde no hay rama de origen) se salta.
+    if: startsWith(github.head_ref, 'hotfix/')
     runs-on: ubuntu-latest
     steps:
-      - name: comprobar la rama de origen
+      # Con toda la historia y los tags: hacen falta para saber de dónde sale la rama.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: comprobar que sale de la última versión publicada
         env:
-          BASE: ${{ github.base_ref }}
-          HEAD: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$BASE" != "main" ]; then
-            echo "El PR va a «$BASE»: no hay nada que comprobar."
-            exit 0
+          # Última versión final: los tags con '-' son candidatas o betas.
+          latest=$(git tag --list 'v*' --sort=-version:refname | grep -v -m1 -- -)
+          if ! git merge-base --is-ancestor "$latest" "$HEAD_SHA"; then
+            echo "::error::La rama no sale de «$latest», la última versión publicada. Créala desde ese tag y lleva ahí tu arreglo."
+            exit 1
           fi
-          case "$HEAD" in
-            next|hotfix/*)
-              echo "PR a main desde «$HEAD»: correcto."
-              ;;
-            *)
-              echo "::error::Un PR a main solo puede venir de «next» (una release) o de «hotfix/*» (un arreglo urgente). Este viene de «$HEAD»: apúntalo a «next»."
-              exit 1
-              ;;
-          esac
+          # Siguiendo solo el primer padre se recorre la propia rama. Si por ahí
+          # aparece algún commit de main posterior al tag, la rama salió de main. Un
+          # merge de main dentro de la rama (p.ej. para resolver un conflicto) no
+          # cuenta: entra como segundo padre.
+          extra=$(comm -12 \
+            <(git rev-list --first-parent "$latest..$HEAD_SHA" | sort) \
+            <(git rev-list "$latest..origin/main" | sort))
+          if [ -n "$extra" ]; then
+            echo "::error::La rama sale de main y arrastra cambios sin publicar. Créala desde «$latest» y lleva ahí tu arreglo."
+            git log --no-walk --oneline $extra
+            exit 1
+          fi
+          echo "La rama sale de «$latest»: correcto."

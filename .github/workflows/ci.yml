@@ -1,11 +1,19 @@
-# CI de dotsmithy: gate de cada PR (y de los push a main y a next).
-# Compila, pasa go vet + go test, linta el shim y corre la integración en Fedora.
+# CI de dotsmithy: gate de cada PR. Compila, pasa go vet + go test, linta el shim y
+# corre la integración en Fedora.
+#
+# Corre dos veces por PR: al subir cambios (pull_request) y en la cola de merge
+# (merge_group), que lo prueba sobre main más lo que lleva delante. Sin merge_group
+# la cola se quedaría esperando unos checks que nunca arrancan.
+#
+# El push a main repite lo que ya probó la cola, pero deja la caché de Go en main,
+# que es de donde la pueden leer los PRs.
 name: CI
 
 on:
   pull_request:
+  merge_group:
   push:
-    branches: [main, next]
+    branches: [main]
 
 permissions:
   contents: read

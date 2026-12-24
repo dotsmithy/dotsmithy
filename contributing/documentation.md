@@ -187,8 +187,8 @@ La documentación se publica también como web en GitHub Pages
 ([dotsmithy.github.io/dotsmithy](https://dotsmithy.github.io/dotsmithy/)), hecha con
 [zensical](https://zensical.org/) a partir de `docs/`. La fuente es la misma: lo
 que se lee en GitHub es lo que sale en la web, y `zensical.toml` solo dice cómo se
-presenta. Se publica desde `main`, así que la web siempre enseña la última versión
-publicada.
+presenta. Se publica con cada versión final, así que la web siempre enseña lo último
+publicado: un cambio que entra en `main` no se ve en ella hasta la siguiente versión.
 
 Si añades una página nueva, enlázala en dos sitios:
 

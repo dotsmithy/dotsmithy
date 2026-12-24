@@ -32,9 +32,9 @@
 ---
 
 > [!TIP]
-> La rama por defecto de este repo es `next`, donde se prepara la próxima versión.
-> Lo publicado está en [`main`](https://github.com/dotsmithy/dotsmithy/tree/main) y en
-> las [releases](https://github.com/dotsmithy/dotsmithy/releases).
+> En `main` se prepara la próxima versión, así que puede llevar cambios que aún no han
+> salido. Lo publicado está en las
+> [releases](https://github.com/dotsmithy/dotsmithy/releases).
 
 dotsmithy tiene dos piezas: un **motor** (este repo, el comando `dots`) que sabe
 hacer el trabajo, y tu **contenido** (un repo privado con tus dotfiles de verdad)
