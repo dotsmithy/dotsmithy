@@ -1,12 +1,13 @@
 # Release de dotsmithy: al empujar un tag semver (vX.Y.Z), goreleaser empaqueta
-# los binarios (linux amd64 + arm64) y los sube a la Release de GitHub.
+# los binarios (linux amd64 + arm64) y los sube a la Release de GitHub. El tag lo pone
+# «Publicar versión» (publish-version.yml), que es donde se hacen las comprobaciones.
 #
 # La Release se crea en borrador y solo se publica después de firmar los paquetes
 # (la firma dice de qué repo, workflow y commit salieron). Si algo
 # falla por el camino, se queda en borrador: no sale ninguna versión sin firmar.
 # Para reintentar basta con relanzar el workflow, que sustituye ese borrador.
 #
-# Lanzado a mano (workflow_dispatch) es un ensayo: empaqueta en modo snapshot y
+# Lanzado a mano (workflow_dispatch) es un dry-run: empaqueta en modo snapshot y
 # NO publica nada, tampoco firmas. Sirve para comprobar el pipeline (p.ej.
 # tras subir de versión las actions) sin tener que sacar una release.
 name: Release
@@ -33,24 +34,22 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      # Tag anterior para el changelog. En una versión final (vX.Y.Z) se busca la
-      # versión final anterior, saltándose los -rc; si no hay ninguna (la primera
-      # versión estable), se cuenta desde el primer commit del repo. En un -rc se deja
-      # que goreleaser use el tag anterior tal cual (puede ser otro rc).
-      - name: tag anterior para el changelog
+          # Sin caché: lo que se firma se compila desde cero, sin fiarse de lo que haya
+          # dejado otro workflow.
+          cache: false
+      # Se le dice a goreleaser qué tag se publica y desde cuál se cuenta el changelog.
+      # Por su cuenta se puede equivocar con los dos: si la final sale del mismo commit
+      # que su última candidata, elegiría la candidata; y en una beta podría contar desde
+      # el tag de otra cosa, si le pilla más cerca.
+      - name: tags para goreleaser
         if: github.event_name == 'push'
         run: |
-          tag="$GITHUB_REF_NAME"
-          case "$tag" in
-            *-*) echo "pre-release: tag anterior por defecto" ;;
-            *)
-              if prev=$(git describe --tags --abbrev=0 --exclude '*-*' "$tag^" 2>/dev/null); then :; else
-                prev=$(git rev-list --max-parents=0 "$tag" | tail -n1)
-              fi
-              echo "tag anterior: $prev"
-              echo "GORELEASER_PREVIOUS_TAG=$prev" >> "$GITHUB_ENV"
-              ;;
-          esac
+          prev=$(go run ./tools/release previous-tag "$GITHUB_REF_NAME")
+          echo "tag anterior: $prev"
+          {
+            echo "GORELEASER_CURRENT_TAG=$GITHUB_REF_NAME"
+            echo "GORELEASER_PREVIOUS_TAG=$prev"
+          } >> "$GITHUB_ENV"
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
