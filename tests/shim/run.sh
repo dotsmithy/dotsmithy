@@ -60,8 +60,8 @@ if grep -q "actualizado" <<<"$out"; then fail "una instalación nueva no es una 
 # 2) Con argumentos: cede el control a «dots init <args>».
 bin2="$work/bin2"
 out="$(DOTS_RELEASE_URL="file://$work/release.json" DOTS_BIN="$bin2" \
-	bash "$ROOT/script/install.sh" --profile minipc --remote git@x:y.git 2>/dev/null)"
-grep -q "FAKE-DOTS init --profile minipc --remote git@x:y.git" <<<"$out" ||
+	bash "$ROOT/script/install.sh" --profile laptop --remote git@x:y.git 2>/dev/null)"
+grep -q "FAKE-DOTS init --profile laptop --remote git@x:y.git" <<<"$out" ||
 	fail "el shim no cede a «dots init» con los argumentos"
 
 # 3) Encima de otra versión: es una actualización (de dónde a dónde, y update).

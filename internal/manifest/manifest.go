@@ -43,7 +43,7 @@ type Manifest struct {
 	Hooks      Hooks              `yaml:"hooks"`
 	// Layers lleva lo que cada capa declara en el manifiesto (COPR, externals,
 	// system), indexado por la ruta de la capa (ej. "shared", "ux/desktop",
-	// "machines/minipc"). Una capa sin nada que declarar no aparece.
+	// "machines/laptop"). Una capa sin nada que declarar no aparece.
 	Layers map[string]Layer `yaml:"layers"`
 }
 

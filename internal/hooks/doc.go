@@ -1,5 +1,5 @@
 // Paquete hooks: ejecución de los hooks del contenido en los momentos clave
-// del ciclo de vida (ADR 0007).
+// del ciclo de vida.
 //
 // Responsabilidad: dado un punto (post-link/post-packages/post-init), juntar
 // los scripts <capa>/hooks/<punto>/*.sh de todas las capas de la pila del perfil

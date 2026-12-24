@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Integración de paquetes: se ejecuta DENTRO del contenedor Fedora (como root).
-# Comprueba el "hecho cuando" de F1 en la parte de paquetes: que init deja los
-# paquetes declarados instalados (idempotente) y que add registra + instala
+# Comprueba la parte de paquetes de punta a punta: que init deja los paquetes
+# declarados instalados (idempotente) y que add registra + instala
 # en la capa que toca.
 set -euo pipefail
 
@@ -19,19 +19,19 @@ C=/tmp/content
 # capa de la máquina y el external en la de la dimensión, para comprobar que lo
 # declarado por capa se resuelve relativo a su carpeta.
 mkdir -p "$C/shared/packages" "$C/shared/hooks/post-link" "$C/shared/hooks/post-init" \
-	"$C/ux/terminal/scripts" "$C/machines/minipc/system"
+	"$C/ux/terminal/scripts" "$C/machines/laptop/system"
 cat >"$C/dots.yaml" <<'EOF'
 version: 1
 dimensions: [ux]
 profiles:
-  minipc: { description: "integración", machine: minipc, params: { ux: terminal } }
+  laptop: { description: "integración", machine: laptop, params: { ux: terminal } }
 packages: { managers: [dnf] }
 hooks: { points: [post-link, post-packages, post-init] }
 layers:
   ux/terminal:
     externals:
       - { dest: /tmp/ext-dest, type: git, repo: /tmp/ext-remote, ref: main, post: scripts/10-post.sh }
-  machines/minipc:
+  machines/laptop:
     system:
       - { src: system/dotsmithy.conf, dest: /etc/dotsmithy.conf, type: copy, mode: "0644", validate: "grep -q hola {file}" }
       - { src: system/dots.link, dest: /etc/dotsmithy.link, type: symlink }
@@ -39,8 +39,8 @@ EOF
 # Un paquete pequeño y con pocas dependencias.
 echo tree >"$C/shared/packages/dnf.txt"
 # Ficheros de sistema de prueba (copy con validación + symlink).
-echo "hola=mundo" >"$C/machines/minipc/system/dotsmithy.conf"
-echo "soy un target de symlink" >"$C/machines/minipc/system/dots.link"
+echo "hola=mundo" >"$C/machines/laptop/system/dotsmithy.conf"
+echo "soy un target de symlink" >"$C/machines/laptop/system/dots.link"
 # Hooks que dejan un rastro para comprobar que se dispararon (el heredoc con
 # 'EOF' entrecomillado escribe las variables literales, sin expandirlas ahora).
 cat >"$C/shared/hooks/post-link/10-marker.sh" <<'EOF'
@@ -61,7 +61,7 @@ git -C /tmp/ext-remote add .
 git -C /tmp/ext-remote -c user.email=t@e -c user.name=t commit -q -m init
 
 echo ">> init --dry-run no toca nada (ni instala, ni estado, ni hooks)"
-dots init --profile minipc --content "$C" --dry-run
+dots init --profile laptop --content "$C" --dry-run
 if rpm -q tree >/dev/null 2>&1; then fail "dry-run NO debería instalar tree"; fi
 if [ -e "$HOME/.config/dots/state.yaml" ]; then fail "dry-run NO debería escribir el estado"; fi
 if [ -e "$HOME/.dots-postlink" ]; then fail "dry-run NO debería ejecutar hooks"; fi
@@ -69,7 +69,7 @@ if [ -e /etc/dotsmithy.conf ]; then fail "dry-run NO debería tocar /etc"; fi
 if [ -e /tmp/ext-dest ]; then fail "dry-run NO debería traer externals"; fi
 
 echo ">> init instala los paquetes declarados y dispara los hooks"
-dots init --profile minipc --content "$C"
+dots init --profile laptop --content "$C"
 rpm -q tree >/dev/null 2>&1 || fail "tree no quedó instalado tras init"
 [ -f "$HOME/.dots-postlink" ] || fail "el hook post-link no se ejecutó"
 [ -f "$HOME/.dots-postinit" ] || fail "el hook post-init no se ejecutó"
@@ -85,13 +85,13 @@ echo ">> externals: clona el repo y ejecuta su post"
 [ -f "$HOME/.ext-post" ] || fail "el post del external no se ejecutó"
 
 echo ">> init es idempotente (segunda pasada: al día)"
-out="$(dots init --profile minipc --content "$C")"
+out="$(dots init --profile laptop --content "$C")"
 grep -q "al día" <<<"$out" || fail "la segunda pasada de init debería decir «al día»"
 
 echo ">> add registra (por defecto en la máquina del perfil activo) e instala"
 dots add dnf jq --content "$C"
 rpm -q jq >/dev/null 2>&1 || fail "jq no quedó instalado tras add"
-grep -qx jq "$C/machines/minipc/packages/dnf.txt" || fail "jq no quedó registrado en la capa de la máquina"
+grep -qx jq "$C/machines/laptop/packages/dnf.txt" || fail "jq no quedó registrado en la capa de la máquina"
 if grep -qx jq "$C/shared/packages/dnf.txt"; then fail "jq NO debería ir a shared sin --layer"; fi
 
 echo ">> add --layer registra en otra capa del perfil, y rechaza las ajenas"
@@ -105,7 +105,7 @@ echo ">> link --backup respalda un dotfile preexistente (.bashrc de la imagen)"
 if [ ! -f "$HOME/.bashrc" ] || [ -L "$HOME/.bashrc" ]; then fail "esperaba un .bashrc REAL de base"; fi
 mkdir -p "$C/shared/home"
 echo "export FROM_DOTS=1" >"$C/shared/home/.bashrc"
-dots link --profile minipc --content "$C" --backup
+dots link --profile laptop --content "$C" --backup
 [ -L "$HOME/.bashrc" ] || fail "link --backup no dejó .bashrc como symlink"
 [ -f "$HOME/.bashrc.dots-bak" ] || fail "no se respaldó el .bashrc original"
 grep -q FROM_DOTS "$HOME/.bashrc" || fail "el .bashrc no apunta al del repo"

@@ -17,7 +17,7 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// setup crea un contenido de prueba con una capa shared y (opcional) minipc, y
+// setup crea un contenido de prueba con una capa shared y (opcional) laptop, y
 // devuelve contentDir y targetDir (un tmp aislado, sin tocar el HOME real).
 func setup(t *testing.T) (contentDir, targetDir string) {
 	t.Helper()
@@ -82,9 +82,9 @@ func TestIdempotent(t *testing.T) {
 func TestOverlayLastLayerWins(t *testing.T) {
 	content, target := setup(t)
 	writeFile(t, filepath.Join(content, "shared", "home", ".bashrc"), "shared\n")
-	writeFile(t, filepath.Join(content, "machines", "minipc", "home", ".bashrc"), "minipc\n")
+	writeFile(t, filepath.Join(content, "machines", "laptop", "home", ".bashrc"), "laptop\n")
 
-	layers := []string{"shared", "machines/minipc"}
+	layers := []string{"shared", "machines/laptop"}
 	plan, err := BuildPlan(content, "home", target, layers)
 	if err != nil {
 		t.Fatal(err)
@@ -97,8 +97,8 @@ func TestOverlayLastLayerWins(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(filepath.Join(target, ".bashrc"))
-	if string(data) != "minipc\n" {
-		t.Errorf("gana la última capa: quiero %q, tengo %q", "minipc\n", string(data))
+	if string(data) != "laptop\n" {
+		t.Errorf("gana la última capa: quiero %q, tengo %q", "laptop\n", string(data))
 	}
 }
 
@@ -252,11 +252,11 @@ func TestGitkeepIgnored(t *testing.T) {
 
 func TestMissingLayerSubdirSkipped(t *testing.T) {
 	content, target := setup(t)
-	// shared tiene home/, machines/minipc NO tiene home/ (capa sin stow).
+	// shared tiene home/, machines/laptop NO tiene home/ (capa sin stow).
 	writeFile(t, filepath.Join(content, "shared", "home", ".bashrc"), "x\n")
-	writeFile(t, filepath.Join(content, "machines", "minipc", "packages", "dnf.txt"), "git\n")
+	writeFile(t, filepath.Join(content, "machines", "laptop", "packages", "dnf.txt"), "git\n")
 
-	plan, err := BuildPlan(content, "home", target, []string{"shared", "machines/minipc"})
+	plan, err := BuildPlan(content, "home", target, []string{"shared", "machines/laptop"})
 	if err != nil {
 		t.Fatalf("no esperaba error por capa sin home/: %v", err)
 	}

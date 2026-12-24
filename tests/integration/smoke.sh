@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Smoke test de integración: se ejecuta DENTRO del contenedor Fedora limpio.
-# Comprueba lo mínimo de F0: que el binario del motor arranca en una Fedora
+# Comprueba lo mínimo: que el binario del motor arranca en una Fedora
 # pelada (sin runtime de Go) y que la CLI responde por sus dos nombres.
 set -euo pipefail
 

@@ -40,8 +40,8 @@ var (
 	lookPath = exec.LookPath
 	// installSystemPackages instala paquetes con el gestor de la plataforma. Antes
 	// de clonar aún no hay manifiesto, así que no se puede preguntar qué gestor
-	// declara el contenido: se usa el del sistema. Hoy es dnf (Fedora); aquí es
-	// donde entrará pkg cuando llegue Termux.
+	// declara el contenido: se usa el del sistema. Hoy es dnf (Fedora); si
+	// algún día se soporta otra plataforma, su gestor se elige aquí.
 	installSystemPackages = func(pkgs []string) error {
 		mgr, ok := packages.Get("dnf")
 		if !ok {

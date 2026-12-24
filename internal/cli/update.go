@@ -11,7 +11,7 @@ import (
 
 // newUpdateCmd: trae los últimos cambios del contenido y los reaplica. Reutiliza
 // link y paquetes (con sus hooks post-link y post-packages). NO ejecuta post-init:
-// ese es one-off del primer init (ADR 0007).
+// ese es one-off del primer init.
 func newUpdateCmd() *cobra.Command {
 	var profile string
 	var contentDir string

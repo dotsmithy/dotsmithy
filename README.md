@@ -43,8 +43,7 @@ editas tus ficheros como siempre y `dots` se encarga de que cada máquina tenga 
 suyo.
 
 > [!NOTE]
-> dotsmithy está pensado para **Fedora**. Funciona y está cubierto por tests, pero
-> todavía no ha llegado a la v1.0, así que puede cambiar algún detalle.
+> dotsmithy está pensado para **Fedora**: es donde se usa y donde se prueba.
 
 ## ✨ Qué hace
 
@@ -96,7 +95,7 @@ Todo junto, en el [índice de la documentación](docs/README.md).
 
 ## 🤝 ¿Quieres meterle mano al código?
 
-Las ideas y los fallos, en las [issues](https://github.com/kreikol/dotsmithy/issues).
+Las ideas y los fallos, en las [issues](https://github.com/dotsmithy/dotsmithy/issues).
 Para trabajar en el motor, mira [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## 📜 Licencia

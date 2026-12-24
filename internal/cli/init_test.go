@@ -15,12 +15,12 @@ import (
 func writeMinimalContent(t *testing.T) string {
 	t.Helper()
 	content := t.TempDir()
-	manifest := "version: 1\nprofiles: { minipc: { description: t, machine: minipc } }\n"
+	manifest := "version: 1\nprofiles: { laptop: { description: t, machine: laptop } }\n"
 	if err := os.WriteFile(filepath.Join(content, "dots.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// La capa de la máquina tiene que existir aunque esté vacía.
-	if err := os.MkdirAll(filepath.Join(content, "machines", "minipc"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(content, "machines", "laptop"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	home := filepath.Join(content, "shared", "home")
@@ -58,7 +58,7 @@ func runInit(t *testing.T, dry bool, args ...string) (string, string) {
 
 func TestInitDryRunNoTocaDisco(t *testing.T) {
 	content := writeMinimalContent(t)
-	home, xdg := runInit(t, true, "--profile", "minipc", "--content", content)
+	home, xdg := runInit(t, true, "--profile", "laptop", "--content", content)
 
 	if _, err := os.Stat(filepath.Join(xdg, "dots", "state.yaml")); !os.IsNotExist(err) {
 		t.Error("en dry-run NO debería escribirse el estado")
@@ -70,14 +70,14 @@ func TestInitDryRunNoTocaDisco(t *testing.T) {
 
 func TestInitAplicaYGuardaEstado(t *testing.T) {
 	content := writeMinimalContent(t)
-	home, xdg := runInit(t, false, "--profile", "minipc", "--content", content)
+	home, xdg := runInit(t, false, "--profile", "laptop", "--content", content)
 
 	// Estado escrito con el perfil correcto.
 	data, err := os.ReadFile(filepath.Join(xdg, "dots", "state.yaml"))
 	if err != nil {
 		t.Fatalf("debería haberse escrito el estado: %v", err)
 	}
-	if !strings.Contains(string(data), "profile: minipc") {
+	if !strings.Contains(string(data), "profile: laptop") {
 		t.Errorf("el estado no tiene el perfil esperado:\n%s", data)
 	}
 	// Symlink creado.

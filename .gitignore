@@ -14,7 +14,7 @@
 # sí se versionan para tener un entorno reproducible).
 /.devbox/
 
-# Capa agéntica: NADA de cerebro dentro del repo (vive en el .pws umbrella).
+# Configuración local de asistentes de código: es de cada cual, no se versiona.
 /.claude/
 /CLAUDE.md
 

@@ -120,7 +120,7 @@ func TestApplyRunsPostOnChangeOnly(t *testing.T) {
 
 	dest := filepath.Join(t.TempDir(), "dest")
 	ext := manifest.External{Dest: dest, Type: "git", Repo: remote, Ref: "main", Post: "hooks/externals/sync.sh"}
-	ctx := Context{Profile: "minipc", ContentDir: content, Target: target, Layers: []string{"shared"}}
+	ctx := Context{Profile: "laptop", ContentDir: content, Target: target, Layers: []string{"shared"}}
 
 	// Primera vez: clona (cambia) -> post corre.
 	if failed := Apply([]manifest.External{ext}, ctx, false, nil); failed != 0 {
