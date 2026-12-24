@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.kreikol.dev/dotsmithy/internal/manifest"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // Op es qué hay que hacer con una entrada de system.
@@ -69,11 +70,9 @@ func Plan(entries []manifest.SystemFile, contentDir string) ([]Action, error) {
 }
 
 // Apply ejecuta el plan. Valida ANTES de tocar nada (anti-lockout) y hace las
-// escrituras con privilegios. En dry-run solo informa. log puede ser nil.
-func Apply(entries []manifest.SystemFile, contentDir string, dryRun bool, log func(string)) error {
-	if log == nil {
-		log = func(string) {}
-	}
+// escrituras con privilegios. En dry-run solo informa. ph es
+// la fase en marcha (puede ser nil).
+func Apply(entries []manifest.SystemFile, contentDir string, dryRun bool, ph *ui.Phase) error {
 	actions, err := Plan(entries, contentDir)
 	if err != nil {
 		return err
@@ -81,12 +80,15 @@ func Apply(entries []manifest.SystemFile, contentDir string, dryRun bool, log fu
 
 	for _, a := range actions {
 		if a.Op == OpSkip {
-			log(fmt.Sprintf("= %s (ya ok)", a.Dest))
+			ph.Same(a.Dest)
 			continue
 		}
 		// Validación anti-lockout: sobre una copia temporal, antes de escribir.
 		if a.Validate != "" {
-			if err := runValidate(a.Src, a.Validate); err != nil {
+			err := ph.Block("validando "+a.Src, func() error {
+				return runValidate(a.Src, a.Validate)
+			})
+			if err != nil {
 				return err
 			}
 		}
@@ -95,15 +97,29 @@ func Apply(entries []manifest.SystemFile, contentDir string, dryRun bool, log fu
 			if a.Op == OpCopy {
 				verb = "copiaría"
 			}
-			log(fmt.Sprintf("+ %s %s -> %s", verb, a.Src, a.Dest))
+			ph.Line(ui.New, fmt.Sprintf("%s %s -> %s", verb, a.Src, a.Dest))
 			continue
 		}
-		if err := writeAction(a); err != nil {
+		if err := ph.Block(describe(a), func() error { return writeAction(a) }); err != nil {
 			return err
 		}
-		log(fmt.Sprintf("+ %s -> %s", a.Src, a.Dest))
+		ph.Tally(ui.New)
 	}
 	return nil
+}
+
+// describe dice qué se va a hacer con una acción y si va con sudo, que puede
+// pedir la contraseña.
+func describe(a Action) string {
+	verb := "enlazando"
+	if a.Op == OpCopy {
+		verb = "copiando"
+	}
+	text := verb + " " + a.Dest
+	if os.Geteuid() != 0 {
+		text += " (con sudo)"
+	}
+	return text
 }
 
 // writeAction hace la escritura privilegiada de una acción.

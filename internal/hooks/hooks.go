@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // Points son los puntos de ciclo de vida válidos, en el orden en que se disparan
@@ -42,36 +44,44 @@ type script struct {
 // hooks para el punto, no hace nada.
 //
 // En dry-run NO se ejecuta nada: solo se informa de qué correría. Es la opción
-// segura (el motor no puede garantizar que un hook respete el modo). log puede
-// ser nil.
-func Run(point string, ctx Context, dryRun bool, log func(string)) error {
-	if log == nil {
-		log = func(string) {}
-	}
-
+// segura (el motor no puede garantizar que un hook respete el modo). ph es la
+// fase en marcha (puede ser nil).
+func Run(point string, ctx Context, dryRun bool, ph *ui.Phase) error {
 	scripts, err := collect(point, ctx)
 	if err != nil {
 		return err
 	}
 
-	for _, s := range scripts {
+	for i, s := range scripts {
 		if dryRun {
-			log(fmt.Sprintf("· (dry-run) ejecutaría %s", s.rel))
+			ph.Line(ui.Info, "ejecutaría "+s.rel)
 			continue
 		}
-		log(fmt.Sprintf("· ejecutando %s", s.rel))
 		cmd := exec.Command("bash", s.path)
 		cmd.Dir = ctx.ContentDir
 		cmd.Env = append(os.Environ(), ctx.Env(point)...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("el hook %s falló: %w", s.rel, err) // fail-fast
+		if err := ph.Block(s.rel, cmd.Run); err != nil {
+			return &ScriptError{Script: s.rel, Ran: i, Total: len(scripts), Err: err} // fail-fast
 		}
+		ph.Tally(ui.Done)
 	}
 	return nil
 }
+
+// ScriptError es el fallo de un hook: cuál ha sido y cuántos habían ido bien.
+type ScriptError struct {
+	Script string // ruta relativa al contenido
+	Ran    int    // hooks del punto que ya habían terminado bien
+	Total  int    // hooks del punto
+	Err    error
+}
+
+func (e *ScriptError) Error() string { return fmt.Sprintf("el hook %s falló: %v", e.Script, e.Err) }
+
+func (e *ScriptError) Unwrap() error { return e.Err }
 
 // collect junta los scripts del punto de todas las capas de la pila, ya
 // ordenados por nombre y, a igual nombre, por posición de la capa.

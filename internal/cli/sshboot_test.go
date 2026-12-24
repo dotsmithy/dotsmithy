@@ -44,7 +44,7 @@ func TestEnsureSSHKeyGenerarYReutilizar(t *testing.T) {
 	t.Setenv("HOME", home)
 
 	// Sin clave: la genera.
-	pub, err := ensureSSHKey()
+	pub, err := ensureSSHKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestEnsureSSHKeyGenerarYReutilizar(t *testing.T) {
 
 	// Segunda llamada: reutiliza (no regenera). Lo comprobamos por el contenido.
 	before, _ := os.ReadFile(pub)
-	pub2, err := ensureSSHKey()
+	pub2, err := ensureSSHKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

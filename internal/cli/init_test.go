@@ -106,7 +106,7 @@ func TestCloneOrReuseReutilizaRepoExistente(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No debe intentar clonar (no hay red aquí); reutiliza y devuelve nil.
-	if err := cloneOrReuse("git@github.com:x/inexistente.git", "", dest); err != nil {
+	if err := cloneOrReuse(nil, "git@github.com:x/inexistente.git", "", dest); err != nil {
 		t.Errorf("esperaba reutilizar sin error, tengo: %v", err)
 	}
 }
@@ -120,7 +120,7 @@ func TestCloneOrReuseChocaConDirNoRepo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dest, "algo.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := cloneOrReuse("git@github.com:x/y.git", "", dest); err == nil {
+	if err := cloneOrReuse(nil, "git@github.com:x/y.git", "", dest); err == nil {
 		t.Error("esperaba error por dir no-repo en medio")
 	}
 }
@@ -131,7 +131,7 @@ func TestCloneOrReuseDevuelveElErrorDeGit(t *testing.T) {
 	}
 	dest := filepath.Join(t.TempDir(), "content")
 	// Un remoto local que no existe: git falla, y no es un problema de permisos.
-	err := cloneOrReuse(filepath.Join(t.TempDir(), "no-existe"), "", dest)
+	err := cloneOrReuse(nil, filepath.Join(t.TempDir(), "no-existe"), "", dest)
 	var ce *cloneError
 	if !errors.As(err, &ce) {
 		t.Fatalf("esperaba un cloneError, tengo %v", err)
@@ -180,7 +180,7 @@ func TestCloneOrReuseClonaLaRamaPedida(t *testing.T) {
 
 	// Sin rama: la principal del repo.
 	dest := filepath.Join(t.TempDir(), "content")
-	if err := cloneOrReuse(repo, "", dest); err != nil {
+	if err := cloneOrReuse(nil, repo, "", dest); err != nil {
 		t.Fatal(err)
 	}
 	if got := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); got != "main" {
@@ -189,7 +189,7 @@ func TestCloneOrReuseClonaLaRamaPedida(t *testing.T) {
 
 	// Con rama: esa, con su contenido.
 	dest = filepath.Join(t.TempDir(), "content")
-	if err := cloneOrReuse(repo, "pruebas", dest); err != nil {
+	if err := cloneOrReuse(nil, repo, "pruebas", dest); err != nil {
 		t.Fatal(err)
 	}
 	if got := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); got != "pruebas" {
@@ -200,7 +200,7 @@ func TestCloneOrReuseClonaLaRamaPedida(t *testing.T) {
 	}
 
 	// Reutilizar pidiendo otra rama: no la cambia (solo avisa).
-	if err := cloneOrReuse(repo, "main", dest); err != nil {
+	if err := cloneOrReuse(nil, repo, "main", dest); err != nil {
 		t.Fatal(err)
 	}
 	if got := gitOutput(dest, "rev-parse", "--abbrev-ref", "HEAD"); got != "pruebas" {
@@ -212,7 +212,7 @@ func TestCloneOrReuseRamaInexistente(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no hay git; salto")
 	}
-	err := cloneOrReuse(makeContentRepo(t), "no-existe", filepath.Join(t.TempDir(), "content"))
+	err := cloneOrReuse(nil, makeContentRepo(t), "no-existe", filepath.Join(t.TempDir(), "content"))
 	var ce *cloneError
 	if !errors.As(err, &ce) || ce.accessDenied() {
 		t.Errorf("una rama que no existe es un fallo del clone, no de permisos; tengo %v", err)

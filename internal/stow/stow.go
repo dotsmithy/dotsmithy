@@ -1,12 +1,15 @@
 package stow
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // ignoredBasenames son ficheros que NO se despliegan aunque estén en una capa:
@@ -69,15 +72,20 @@ func (p Plan) Conflicts() []Action {
 	return out
 }
 
-// Changes cuenta las acciones que cambiarían algo (crear o actualizar).
-func (p Plan) Changes() int {
+// Count cuenta las acciones de un tipo.
+func (p Plan) Count(kind ActionKind) int {
 	n := 0
 	for _, a := range p.Actions {
-		if a.Kind == ActionCreate || a.Kind == ActionUpdate {
+		if a.Kind == kind {
 			n++
 		}
 	}
 	return n
+}
+
+// Changes cuenta las acciones que cambiarían algo (crear o actualizar).
+func (p Plan) Changes() int {
+	return p.Count(ActionCreate) + p.Count(ActionUpdate)
 }
 
 // BuildPlan calcula el plan de symlinks: recorre cada capa (en orden), junta los
@@ -180,67 +188,63 @@ func classify(dest, src string) (ActionKind, error) {
 	return ActionConflict, nil
 }
 
-// Apply ejecuta el plan. Con dryRun no modifica el disco: solo informa por log.
-// log puede ser nil.
+// Apply ejecuta el plan. Con dryRun no modifica el disco: solo informa en ph
+// (la fase en marcha, que puede ser nil).
 //
 // Ante un conflicto (hay un fichero/directorio REAL donde iría el symlink):
 //   - sin backup: aborta ANTES de tocar nada y lo devuelve como error (nunca
 //     pisa ficheros reales).
 //   - con backup: mueve el original a un «.dots-bak» y crea el symlink.
-func (p Plan) Apply(dryRun bool, backup bool, log func(string)) error {
-	if log == nil {
-		log = func(string) {}
-	}
-
+func (p Plan) Apply(dryRun bool, backup bool, ph *ui.Phase) error {
 	// Sin backup, los conflictos son fatales: se avisa y se aborta sin tocar nada.
 	if conflicts := p.Conflicts(); len(conflicts) > 0 && !backup {
-		var b strings.Builder
-		fmt.Fprintf(&b, "hay %d conflicto(s): tienes ficheros reales donde irían symlinks. Quítalos, muévelos o usa --backup:", len(conflicts))
-		for _, c := range conflicts {
-			fmt.Fprintf(&b, "\n  - %s", c.Dest)
-		}
+		msg := fmt.Sprintf("hay %d conflicto(s): tienes ficheros reales donde irían symlinks. Quítalos, muévelos o usa --backup", len(conflicts))
 		if dryRun {
-			// En dry-run informamos igualmente pero no es un fallo de ejecución.
-			log(b.String())
+			// En dry-run informamos igualmente pero no es un fallo de ejecución. Los
+			// ficheros salen abajo, cada uno con su aviso.
+			ph.Line(ui.Info, msg)
 		} else {
-			return fmt.Errorf("%s", b.String())
+			for _, c := range conflicts {
+				msg += "\n  - " + c.Dest
+			}
+			return errors.New(strings.Replace(msg, "--backup\n", "--backup:\n", 1))
 		}
 	}
 
 	for _, a := range p.Actions {
 		switch a.Kind {
 		case ActionSkip:
-			log(fmt.Sprintf("= %s (ya ok)", a.Dest))
+			ph.Same(a.Dest)
 		case ActionConflict:
 			if !backup {
 				// Sin backup ya se ha abortado arriba (salvo dry-run, que informa).
 				if dryRun {
-					log(fmt.Sprintf("! %s (conflicto: hay algo real ahí)", a.Dest))
+					ph.Line(ui.Warn, fmt.Sprintf("%s (conflicto: hay algo real ahí)", a.Dest))
 				}
 				continue
 			}
 			if dryRun {
-				log(fmt.Sprintf("~ %s (respaldaría el original y enlazaría)", a.Dest))
+				ph.Line(ui.Changed, fmt.Sprintf("%s (respaldaría el original y enlazaría)", a.Dest))
 				continue
 			}
 			bak, err := backupAndLink(a)
 			if err != nil {
 				return err
 			}
-			log(fmt.Sprintf("~ %s -> %s (original respaldado en %s)", a.Dest, a.Source, filepath.Base(bak)))
+			ph.Line(ui.Changed, fmt.Sprintf("%s -> %s (original respaldado en %s)", a.Dest, a.Source, filepath.Base(bak)))
 		case ActionCreate, ActionUpdate:
-			verb := "+"
+			st := ui.New
 			if a.Kind == ActionUpdate {
-				verb = "~"
+				st = ui.Changed
 			}
 			if dryRun {
-				log(fmt.Sprintf("%s %s -> %s", verb, a.Dest, a.Source))
+				ph.Line(st, fmt.Sprintf("%s -> %s", a.Dest, a.Source))
 				continue
 			}
 			if err := linkFile(a); err != nil {
 				return err
 			}
-			log(fmt.Sprintf("%s %s -> %s", verb, a.Dest, a.Source))
+			ph.Line(st, fmt.Sprintf("%s -> %s", a.Dest, a.Source))
 		}
 	}
 	return nil

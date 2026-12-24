@@ -44,9 +44,14 @@ Primero mira qué va a hacer, sin tocar nada:
 
 ```console
 $ dots link --dry-run
-dry-run del perfil "laptop" (capas: shared, machines/laptop):
+dry-run: te enseño lo que haría, sin tocar nada.
+
+Enlaces
+  · perfil "laptop" (capas: shared, ux/desktop, machines/laptop)
   + /home/tu/.config/starship.toml -> /home/tu/.local/share/dots/content/shared/home/.config/starship.toml
-dry-run: 1 cambio(s), 0 ya ok, 0 conflicto(s).
+  = 3 ya al día
+
+dry-run: no he tocado nada (enlazaría 1, 3 ya al día).
 ```
 
 Si te cuadra, enlaza de verdad:

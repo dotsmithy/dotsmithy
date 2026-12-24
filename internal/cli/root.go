@@ -5,7 +5,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -53,7 +52,7 @@ dots.yaml.`,
 // Execute arranca la CLI. Es el único símbolo que main necesita.
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "ups, algo ha fallado:", err)
+		newPrinter().Failure(err)
 		os.Exit(1)
 	}
 }

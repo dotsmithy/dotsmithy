@@ -30,6 +30,7 @@ Y dentro de `internal/`:
 | `hooks` | Ejecuta los hooks de cada capa |
 | `externals` | Trae los recursos externos y los mantiene al día |
 | `state` | Guarda qué perfil y qué contenido usa esta máquina |
+| `ui` | Escribe todo lo que cuenta `dots`: fases, avisos, resumen y color. Ningún otro paquete escribe en la terminal por su cuenta |
 
 Cada paquete cuenta lo suyo con más detalle en el comentario de cabecera, casi siempre
 en su `doc.go`.

@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"go.kreikol.dev/dotsmithy/internal/packages"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // newSyncCmd: informa del drift de paquetes (qué declaras que aún no está
@@ -29,47 +30,51 @@ Perfil y contenido se resuelven igual que en link: flags, o el estado local.`,
 			if err != nil {
 				return err
 			}
-			m, err := loadManifestForProfile(contentDir, profile)
+			// Sin DryRun: sync es siempre de solo lectura, con --dry-run o sin él.
+			run := newPrinter().Start(ui.Options{Command: "dots sync", Phases: []string{phasePackages}})
+			m, err := loadManifestForProfile(contentDir, profile, run.Warn)
 			if err != nil {
 				return err
 			}
 
+			ph := run.Next()
 			layers := m.Stack(profile)
 			if len(m.Packages.Managers) == 0 {
-				fmt.Println("no declaras ningún gestor de paquetes; nada que mirar.")
-				return nil
+				ph.Nothing("no declaras ningún gestor de paquetes; nada que mirar")
+				return run.Finish(nil)
 			}
 
 			totalMissing := 0
 			for _, mgrName := range m.Packages.Managers {
 				declared, err := packages.ReadDeclared(contentDir, layers, mgrName)
 				if err != nil {
-					return err
+					return run.Finish(err)
 				}
 				mgr, ok := packages.Get(mgrName)
 				if !ok {
-					fmt.Printf("· %s: %d declarado(s), pero el gestor aún no está soportado (lo salto).\n", mgrName, len(declared))
+					ph.Line(ui.Warn, fmt.Sprintf("%s: %s, pero el gestor aún no está soportado (lo salto)", mgrName, ui.Count(len(declared), "declarado", "declarados")))
 					continue
 				}
 				installed, err := mgr.Installed()
 				if err != nil {
-					return err
+					return run.Finish(err)
 				}
 				missing := packages.Drift(declared, installed)
 				totalMissing += len(missing)
 
-				fmt.Printf("· %s: %d declarado(s), %d por instalar.\n", mgrName, len(declared), len(missing))
+				ph.Line(ui.Info, fmt.Sprintf("%s: %s, %d por instalar", mgrName, ui.Count(len(declared), "declarado", "declarados"), len(missing)))
 				for _, pkg := range missing {
-					fmt.Printf("    - %s\n", pkg)
+					ph.Detail("- " + pkg)
 				}
 			}
 
 			if totalMissing == 0 {
-				fmt.Println("todo lo declarado está instalado. 👌")
+				ph.End(ui.Same, "todo lo declarado está instalado 👌")
 			} else {
-				fmt.Printf("faltan %d paquete(s) por instalar. Instálalos con «dots add» o aplicando «dots init».\n", totalMissing)
+				ph.Line(ui.Info, fmt.Sprintf("faltan %d paquete(s) por instalar. Instálalos con «dots add» o aplicando «dots init»", totalMissing))
+				ph.End(ui.Info, ui.Count(totalMissing, "paquete por instalar", "paquetes por instalar"))
 			}
-			return nil
+			return run.Finish(nil)
 		},
 	}
 

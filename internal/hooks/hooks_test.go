@@ -1,10 +1,13 @@
 package hooks
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // writeHook crea un script de hook en <layer>/hooks/<punto>/<name> dentro de
@@ -142,8 +145,9 @@ func TestRunAcrossLayersByName(t *testing.T) {
 	// Una capa que NO está en la pila: sus hooks no corren.
 	writeHook(t, content, "ux/desktop", "post-link", "15-desktop.sh", `echo desktop >> "$DOTS_TARGET/order.txt"`)
 
-	var logged []string
-	if err := Run("post-link", ctxFor(content, target), false, func(s string) { logged = append(logged, s) }); err != nil {
+	var logged bytes.Buffer
+	ph := ui.NewPrinter(&logged, &logged, false).Start(ui.Options{Phases: []string{"Hooks"}}).Next()
+	if err := Run("post-link", ctxFor(content, target), false, ph); err != nil {
 		t.Fatal(err)
 	}
 
@@ -153,8 +157,8 @@ func TestRunAcrossLayersByName(t *testing.T) {
 		t.Errorf("orden entre capas: quiero %q, tengo %q", want, string(order))
 	}
 	// Los mensajes dicen de qué capa viene cada hook.
-	if len(logged) == 0 || !strings.Contains(logged[0], filepath.Join("machines", "devbox", "hooks", "post-link", "05-machine.sh")) {
-		t.Errorf("el log debería nombrar la ruta con la capa; log: %v", logged)
+	if !strings.Contains(logged.String(), filepath.Join("machines", "devbox", "hooks", "post-link", "05-machine.sh")) {
+		t.Errorf("el log debería nombrar la ruta con la capa; log: %s", logged.String())
 	}
 }
 

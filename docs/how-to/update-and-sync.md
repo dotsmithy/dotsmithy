@@ -37,6 +37,40 @@ Trae los cambios del repo y vuelve a aplicarlo todo, en este orden:
 Todo es repetible: si algo ya está bien, no lo toca. Si quieres ver qué haría sin
 hacer nada, añade `--dry-run`.
 
+Mientras trabaja, `dots` va diciendo por qué fase va (`[5/7] Paquetes`). Lo que
+queda entre `┌` y `└` no lo escribe `dots`, sino el programa que ha lanzado: un hook,
+`dnf`, `git`... Al terminar, un resumen dice qué ha pasado en cada fase:
+
+```text
+── Resumen de dots update ──
+  = Contenido              sin cambios
+  = Enlaces                3 ya al día
+  - Ficheros de sistema    no hay ninguno
+  ✓ Hooks post-link        1 ejecutado
+  = Paquetes               2 ya al día
+  - Hooks post-packages    no hay ninguno
+  - Recursos externos      no hay ninguno
+
+listo: todo aplicado en 0,6 s.
+```
+
+Los símbolos significan esto:
+
+| Símbolo | Qué quiere decir |
+| --- | --- |
+| `✓` | Hecho |
+| `=` | Ya estaba al día |
+| `+` | Nuevo |
+| `~` | Cambiado |
+| `!` | Aviso: algo no ha ido bien, pero `dots` ha seguido |
+| `✗` | Error: `dots` se ha parado aquí |
+| `-` | Nada que hacer, o sin hacer porque algo ha fallado antes |
+| `·` | Información, o lo que haría en un `--dry-run` |
+
+De lo que ya estaba al día solo ves cuántos son. Para ver la lista, añade
+`--verbose`. Y si no quieres colores, define `NO_COLOR`:
+`NO_COLOR=1 dots update`.
+
 > [!WARNING]
 > `dots update` hace un `git pull` que solo avanza (`--ff-only`). Si tienes
 > commits locales sin subir y en el remoto hay otros, se para. Resuélvelo con git

@@ -93,7 +93,8 @@ clave SSH, `dots` te crea una y te la enseña. Añádela en GitHub (**Settings**
 **SSH and GPG keys** → **New SSH key**), vuelve a lanzar el mismo comando y esta
 vez clonará.
 
-Mientras trabaja, te va contando lo que hace. Es esto, en orden:
+Mientras trabaja, te va contando por qué fase va, y al final te enseña un resumen de
+todas. Es esto, en orden:
 
 1. **Clona tu contenido** en `~/.local/share/dots/content` y apunta el perfil, para
    que el resto de comandos ya lo sepan.

@@ -5,8 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 
 	"github.com/spf13/cobra"
+
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // newUpdateCmd: trae los últimos cambios del contenido y los reaplica. Reutiliza
@@ -32,36 +35,31 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 				return err
 			}
 
-			// 1) Traer los cambios del contenido (si es un repo git).
-			if err := pullContent(contentDir); err != nil {
-				return err
-			}
+			run := newPrinter().Start(ui.Options{
+				Command: "dots update",
+				Phases:  updatePhases(),
+				DryRun:  dryRun,
+				Success: "todo aplicado",
+				Hint:    "Cuando lo arregles, vuelve a lanzar «dots update»: lo que ya está hecho no se repite, salvo los hooks.",
+			})
+			return run.Finish(func() error {
+				// 1) Traer los cambios del contenido (si es un repo git).
+				ph := run.Next()
+				pulled, err := pullContent(ph, contentDir)
+				if err != nil {
+					return err
+				}
 
-			// 2) Cargar el manifiesto ya actualizado y validar el perfil.
-			m, err := loadManifestForProfile(contentDir, profile)
-			if err != nil {
-				return err
-			}
+				// 2) Cargar el manifiesto ya actualizado y validar el perfil.
+				m, err := loadManifestForProfile(contentDir, profile, run.Warn)
+				if err != nil {
+					return err
+				}
+				ph.End(pulled.state, pulled.text)
 
-			// 3) Reaplicar: link + system → post-link → paquetes → post-packages.
-			if err := applyStow(m, contentDir, profile, backup); err != nil {
-				return err
-			}
-			if err := applySystem(m, contentDir, profile); err != nil {
-				return err
-			}
-			if err := applyHook(m, contentDir, profile, "post-link"); err != nil {
-				return err
-			}
-			if err := applyPackages(m, contentDir, m.Stack(profile)); err != nil {
-				return err
-			}
-			if err := applyHook(m, contentDir, profile, "post-packages"); err != nil {
-				return err
-			}
-			// Fase final: externals (best-effort, no aborta el update).
-			runExternals(m, contentDir, profile)
-			return nil
+				// 3) Reaplicar, fase a fase. Sin post-init: es solo del primer init.
+				return applyContent(run, m, contentDir, profile, backup, false)
+			}())
 		},
 	}
 
@@ -71,23 +69,33 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 	return cmd
 }
 
+// pullResult es cómo ha quedado el contenido tras el pull, para el resumen.
+type pullResult struct {
+	state ui.State
+	text  string
+}
+
 // pullContent hace git pull --ff-only en el contenido si es un repo. Si no lo es
-// (ej. un --content local suelto), avisa y sigue sin pull. En dry-run no toca.
-func pullContent(contentDir string) error {
+// (ej. un --content local suelto), lo dice y sigue sin pull. En dry-run no toca.
+func pullContent(ph *ui.Phase, contentDir string) (pullResult, error) {
 	if _, err := os.Stat(filepath.Join(contentDir, ".git")); err != nil {
-		fmt.Printf("el contenido en %s no es un repo git; me salto el pull.\n", contentDir)
-		return nil
+		ph.Line(ui.None, fmt.Sprintf("el contenido en %s no es un repo git; me salto el pull", contentDir))
+		return pullResult{ui.None, "no es un repo git, sin pull"}, nil
 	}
 	if dryRun {
-		fmt.Println("dry-run: haría git pull --ff-only del contenido.")
-		return nil
+		ph.Line(ui.Info, "haría git pull --ff-only del contenido; lo de abajo sale de lo que tienes ahora")
+		return pullResult{ui.Info, "haría git pull"}, nil
 	}
-	fmt.Println("trayendo cambios del contenido (git pull)…")
+	before := gitOutput(contentDir, "rev-parse", "HEAD")
 	cmd := exec.Command("git", "-C", contentDir, "pull", "--ff-only")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("no he podido hacer pull del contenido: %w", err)
+	if err := ph.Block("git pull --ff-only", cmd.Run); err != nil {
+		return pullResult{}, fmt.Errorf("no he podido hacer pull del contenido: %w", err)
 	}
-	return nil
+	if gitOutput(contentDir, "rev-parse", "HEAD") == before {
+		return pullResult{ui.Same, "sin cambios"}, nil
+	}
+	n, _ := strconv.Atoi(gitOutput(contentDir, "rev-list", "--count", before+"..HEAD"))
+	return pullResult{ui.Done, ui.Count(n, "commit nuevo", "commits nuevos")}, nil
 }

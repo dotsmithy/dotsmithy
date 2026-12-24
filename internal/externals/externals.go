@@ -2,6 +2,7 @@ package externals
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"go.kreikol.dev/dotsmithy/internal/hooks"
 	"go.kreikol.dev/dotsmithy/internal/manifest"
 	"go.kreikol.dev/dotsmithy/internal/stow"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // httpClient con timeout para las descargas de externals de tipo file.
@@ -26,66 +28,105 @@ type Context = hooks.Context
 
 // Apply procesa todos los externals en modo best-effort: por cada uno hace el
 // fetch y, si es nuevo o ha cambiado, ejecuta su post. Si uno falla (fetch o
-// post), lo avisa y sigue con el resto. Devuelve cuántos fallaron. En dry-run
-// solo informa. log puede ser nil.
-func Apply(exts []manifest.External, ctx Context, dryRun bool, log func(string)) int {
-	if log == nil {
-		log = func(string) {}
-	}
-	failed := 0
+// post), lo avisa y sigue con el resto. En dry-run solo informa. ph es la fase en
+// marcha (puede ser nil).
+func Apply(exts []manifest.External, ctx Context, dryRun bool, ph *ui.Phase) Result {
+	var res Result
 	for _, ext := range exts {
-		if err := applyOne(ext, ctx, dryRun, log); err != nil {
-			log(fmt.Sprintf("! %s: %v (sigo con el resto)", ext.Dest, err))
-			failed++
+		changed, err := applyOne(ext, ctx, dryRun, ph)
+		switch {
+		case err != nil:
+			var ge *gitError
+			detail := ""
+			if errors.As(err, &ge) {
+				// Lo que ha dicho git va debajo: puede ocupar varias líneas.
+				detail = ge.out
+				err = fmt.Errorf("%s falló: %w", ge.op, ge.err)
+			}
+			var pe *postError
+			res.PostFailed = res.PostFailed || errors.As(err, &pe)
+			ph.Line(ui.Warn, fmt.Sprintf("%s: %v (sigo con el resto)", ext.Dest, err))
+			ph.Detail(detail)
+			res.Failed = append(res.Failed, ext.Dest)
+		case changed:
+			res.Changed++
+		default:
+			res.Same++
 		}
 	}
-	return failed
+	return res
 }
 
-// applyOne procesa un external: fetch + post si cambió.
-func applyOne(ext manifest.External, ctx Context, dryRun bool, log func(string)) error {
+// Result es cómo ha ido la pasada de externals.
+type Result struct {
+	Changed int      // traídos o actualizados
+	Same    int      // ya estaban al día
+	Failed  []string // destinos de los que han fallado
+	// PostFailed indica si alguno falló en su post, y no al traerlo.
+	PostFailed bool
+}
+
+// gitError es el fallo de un comando de git, con lo que ha escrito.
+type gitError struct {
+	op  string // qué se estaba haciendo, ej. "clone"
+	out string
+	err error
+}
+
+func (e *gitError) Error() string { return fmt.Sprintf("%s falló: %v (%s)", e.op, e.err, e.out) }
+
+func (e *gitError) Unwrap() error { return e.err }
+
+// postError es el fallo del script post de un external.
+type postError struct {
+	post string
+	err  error
+}
+
+func (e *postError) Error() string { return fmt.Sprintf("el post %s falló: %v", e.post, e.err) }
+
+func (e *postError) Unwrap() error { return e.err }
+
+// applyOne procesa un external: fetch + post si cambió. Devuelve si ha cambiado.
+func applyOne(ext manifest.External, ctx Context, dryRun bool, ph *ui.Phase) (bool, error) {
 	dest, err := stow.ExpandTarget(ext.Dest)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	var changed bool
 	switch ext.Type {
 	case "git":
-		changed, err = fetchGit(ext, dest, dryRun, log)
+		changed, err = fetchGit(ext, dest, dryRun, ph)
 	case "file":
-		changed, err = fetchFile(ext, dest, dryRun, log)
+		changed, err = fetchFile(ext, dest, dryRun, ph)
 	default:
-		return fmt.Errorf("type %q no soportado", ext.Type)
+		return false, fmt.Errorf("type %q no soportado", ext.Type)
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	if ext.Post == "" {
-		return nil
+		return changed, nil
+	}
+	if dryRun {
+		// En dry-run no se descarga nada, así que no se sabe si ha cambiado.
+		ph.Line(ui.Info, fmt.Sprintf("ejecutaría su post si es nuevo o ha cambiado: %s", ext.Post))
+		return false, nil
 	}
 	// El post corre al traerlo y cuando cambia.
 	if !changed {
-		log(fmt.Sprintf("= %s (sin cambios, no re-ejecuto post)", ext.Dest))
-		return nil
+		return false, nil
 	}
-	if dryRun {
-		log(fmt.Sprintf("· (dry-run) ejecutaría post %s", ext.Post))
-		return nil
-	}
-	log(fmt.Sprintf("· post %s", ext.Post))
-	return runPost(ext, ctx, dest)
+	return true, runPost(ext, ctx, dest, ph)
 }
 
 // fetchGit clona el repo si no está, o lo actualiza al ref si ya está. Devuelve
 // si el HEAD ha cambiado respecto a antes (para decidir si re-ejecutar el post).
-func fetchGit(ext manifest.External, dest string, dryRun bool, log func(string)) (bool, error) {
-	if log == nil {
-		log = func(string) {}
-	}
+func fetchGit(ext manifest.External, dest string, dryRun bool, ph *ui.Phase) (bool, error) {
 	if dryRun {
-		log(fmt.Sprintf("+ (dry-run) traería %s (%s) -> %s", ext.Repo, ext.Ref, dest))
+		ph.Line(ui.New, fmt.Sprintf("traería %s (%s) -> %s", ext.Repo, ext.Ref, dest))
 		return false, nil
 	}
 
@@ -94,24 +135,24 @@ func fetchGit(ext manifest.External, dest string, dryRun bool, log func(string))
 			return false, err
 		}
 		if out, err := git("clone", ext.Repo, dest); err != nil {
-			return false, fmt.Errorf("clone falló: %v (%s)", err, out)
+			return false, &gitError{op: "clone", out: out, err: err}
 		}
 		if ext.Ref != "" {
 			if out, err := git("-C", dest, "checkout", "--quiet", ext.Ref); err != nil {
-				return false, fmt.Errorf("checkout %q falló: %v (%s)", ext.Ref, err, out)
+				return false, &gitError{op: fmt.Sprintf("checkout %q", ext.Ref), out: out, err: err}
 			}
 		}
-		log(fmt.Sprintf("+ clonado %s -> %s", ext.Repo, dest))
+		ph.Line(ui.New, fmt.Sprintf("clonado %s -> %s", ext.Repo, dest))
 		return true, nil
 	}
 
 	old, _ := git("-C", dest, "rev-parse", "HEAD")
 	if out, err := git("-C", dest, "fetch", "--prune", "origin"); err != nil {
-		return false, fmt.Errorf("fetch falló: %v (%s)", err, out)
+		return false, &gitError{op: "fetch", out: out, err: err}
 	}
 	if ext.Ref != "" {
 		if out, err := git("-C", dest, "checkout", "--force", "--quiet", ext.Ref); err != nil {
-			return false, fmt.Errorf("checkout %q falló: %v (%s)", ext.Ref, err, out)
+			return false, &gitError{op: fmt.Sprintf("checkout %q", ext.Ref), out: out, err: err}
 		}
 	}
 	// Si el ref es una rama, avanzamos al remoto (fast-forward). Si es tag/commit
@@ -121,21 +162,18 @@ func fetchGit(ext manifest.External, dest string, dryRun bool, log func(string))
 
 	changed := old != newHead
 	if changed {
-		log(fmt.Sprintf("~ actualizado %s -> %s", ext.Repo, dest))
+		ph.Line(ui.Changed, fmt.Sprintf("actualizado %s -> %s", ext.Repo, dest))
 	} else {
-		log(fmt.Sprintf("= %s (ya al día)", dest))
+		ph.Same(dest)
 	}
 	return changed, nil
 }
 
 // fetchFile descarga un fichero suelto al destino. Devuelve si el contenido ha
 // cambiado respecto a lo que ya hubiera.
-func fetchFile(ext manifest.External, dest string, dryRun bool, log func(string)) (bool, error) {
-	if log == nil {
-		log = func(string) {}
-	}
+func fetchFile(ext manifest.External, dest string, dryRun bool, ph *ui.Phase) (bool, error) {
 	if dryRun {
-		log(fmt.Sprintf("+ (dry-run) descargaría %s -> %s", ext.URL, dest))
+		ph.Line(ui.New, fmt.Sprintf("descargaría %s -> %s", ext.URL, dest))
 		return false, nil
 	}
 
@@ -153,7 +191,7 @@ func fetchFile(ext manifest.External, dest string, dryRun bool, log func(string)
 	}
 
 	if existing, err := os.ReadFile(dest); err == nil && bytes.Equal(existing, data) {
-		log(fmt.Sprintf("= %s (ya al día)", dest))
+		ph.Same(dest)
 		return false, nil
 	}
 
@@ -176,13 +214,13 @@ func fetchFile(ext manifest.External, dest string, dryRun bool, log func(string)
 		os.Remove(tmpName)
 		return false, err
 	}
-	log(fmt.Sprintf("+ descargado %s -> %s", ext.URL, dest))
+	ph.Line(ui.New, fmt.Sprintf("descargado %s -> %s", ext.URL, dest))
 	return true, nil
 }
 
 // runPost ejecuta el script post del external, con bash, cwd = raíz del
 // contenido, y el contrato de env de los hooks más DOTS_EXTERNAL_DEST.
-func runPost(ext manifest.External, ctx Context, dest string) error {
+func runPost(ext manifest.External, ctx Context, dest string, ph *ui.Phase) error {
 	script := filepath.Join(ctx.ContentDir, ext.Post)
 	cmd := exec.Command("bash", script)
 	cmd.Dir = ctx.ContentDir
@@ -191,8 +229,8 @@ func runPost(ext manifest.External, ctx Context, dest string) error {
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("el post %s falló: %w", ext.Post, err)
+	if err := ph.Block("post "+ext.Post, cmd.Run); err != nil {
+		return &postError{post: ext.Post, err: err}
 	}
 	return nil
 }
