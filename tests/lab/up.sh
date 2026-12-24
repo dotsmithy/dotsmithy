@@ -126,7 +126,7 @@ fi
 echo ">> versión de dots en el lab: $(lab_exec "dots --version" 2>&1)"
 
 echo ">> aplicando el contenido de muestra como el usuario lab (dots init)…"
-lab_exec "dots init --profile minipc --content ~/content" || echo "(init terminó con avisos)"
+lab_exec "dots init --profile laptop --content ~/content" || echo "(init terminó con avisos)"
 
 if [ "${LAB_REMOTE:-}" != "1" ]; then
 	cat <<MSG

@@ -8,8 +8,8 @@ import (
 )
 
 func TestIsSSHRemote(t *testing.T) {
-	yes := []string{"git@github.com:kreikol/x.git", "ssh://git@github.com/kreikol/x"}
-	no := []string{"https://github.com/kreikol/x.git", "/ruta/local", ""}
+	yes := []string{"git@github.com:owner/x.git", "ssh://git@github.com/owner/x"}
+	no := []string{"https://github.com/owner/x.git", "/ruta/local", ""}
 	for _, r := range yes {
 		if !isSSHRemote(r) {
 			t.Errorf("%q debería ser SSH", r)
@@ -24,10 +24,10 @@ func TestIsSSHRemote(t *testing.T) {
 
 func TestSSHHost(t *testing.T) {
 	cases := map[string]string{
-		"git@github.com:kreikol/x.git":         "github.com",
-		"ssh://git@github.com/kreikol/x":       "github.com",
-		"ssh://git@example.org:2222/kreikol/x": "example.org",
-		"https://github.com/kreikol/x":         "",
+		"git@github.com:owner/x.git":         "github.com",
+		"ssh://git@github.com/owner/x":       "github.com",
+		"ssh://git@example.org:2222/owner/x": "example.org",
+		"https://github.com/owner/x":         "",
 	}
 	for in, want := range cases {
 		if got := sshHost(in); got != want {

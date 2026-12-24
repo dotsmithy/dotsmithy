@@ -63,7 +63,7 @@ func (dnfManager) Install(pkgs []string) error {
 }
 
 // EnableCOPR habilita los repos COPR indicados (ej. "atim/lazygit") antes de
-// instalar (D10: los COPR van en el manifiesto, no como hook).
+// instalar (los COPR se declaran en el manifiesto, no se activan con un hook).
 func (dnfManager) EnableCOPR(repos []string) error {
 	for _, repo := range repos {
 		if err := runPrivileged("dnf", "copr", "enable", "-y", repo); err != nil {

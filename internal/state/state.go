@@ -1,4 +1,4 @@
-// Paquete state: estado LOCAL del motor en cada máquina (ADR 0003).
+// Paquete state: estado LOCAL del motor en cada máquina.
 //
 // Lo que cambia por máquina no es el manifiesto, sino el "contexto de
 // instalación": qué perfil está activo aquí y dónde está el repo de contenido.
@@ -24,7 +24,7 @@ const fileHeader = "# Estado local de dotsmithy (lo gestiona el motor). No lo ed
 
 // State es el estado local de una máquina.
 type State struct {
-	// Profile es el perfil de máquina activo aquí (ej. "minipc").
+	// Profile es el perfil de máquina activo aquí (ej. "laptop").
 	Profile string `yaml:"profile"`
 	// Content es la ruta local al repo de contenido (donde vive dots.yaml).
 	Content string `yaml:"content"`

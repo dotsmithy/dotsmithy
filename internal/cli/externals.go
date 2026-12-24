@@ -12,7 +12,7 @@ import (
 
 // newExternalsCmd: gestiona los recursos externos declarados (fetch + post por
 // external). Best-effort: si uno falla, avisa y sigue con el resto. Invocable
-// suelto, además de correr como fase final de init y update (ADR 0010).
+// suelto, además de correr como fase final de init y update.
 func newExternalsCmd() *cobra.Command {
 	var profile string
 	var contentDir string

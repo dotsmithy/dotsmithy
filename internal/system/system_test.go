@@ -21,7 +21,7 @@ func writeFile(t *testing.T, path, content string) {
 func TestSplitOwner(t *testing.T) {
 	cases := []struct{ in, u, g string }{
 		{"", "root", "root"},
-		{"mruiz", "mruiz", "mruiz"},
+		{"alice", "alice", "alice"},
 		{"root:wheel", "root", "wheel"},
 	}
 	for _, c := range cases {

@@ -27,10 +27,10 @@ git
 ripgrep   # buscador
 
 `)
-	// minipc: fzf y git (repetido, debe deduplicarse).
-	write(t, filepath.Join(content, "machines", "minipc", "packages", "dnf.txt"), "fzf\ngit\n")
+	// laptop: fzf y git (repetido, debe deduplicarse).
+	write(t, filepath.Join(content, "machines", "laptop", "packages", "dnf.txt"), "fzf\ngit\n")
 
-	got, err := ReadDeclared(content, []string{"shared", "machines/minipc"}, "dnf")
+	got, err := ReadDeclared(content, []string{"shared", "machines/laptop"}, "dnf")
 	if err != nil {
 		t.Fatal(err)
 	}

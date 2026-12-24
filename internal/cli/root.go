@@ -1,7 +1,7 @@
 // Paquete cli define el árbol de comandos del motor (raíz dots + subcomandos).
 //
-// En F0 los subcomandos son stubs: solo declaran su interfaz (nombre, ayuda,
-// flags) para fijar el contrato de la CLI. La lógica real llega en F1+.
+// Cada subcomando vive en su fichero: declara su interfaz (nombre, ayuda, flags)
+// y orquesta los paquetes de internal/, que son los que hacen el trabajo.
 package cli
 
 import (
@@ -67,7 +67,7 @@ func init() {
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false,
 		"saca más detalle de lo que va pasando")
 
-	// Registro de los subcomandos de la v1 (D18).
+	// Registro de los subcomandos del motor.
 	rootCmd.AddCommand(
 		newInitCmd(),
 		newLinkCmd(),
@@ -81,15 +81,6 @@ func init() {
 	// Textos de cobra/pflag en castellano (plantilla de uso, errores de flags,
 	// help, completion…). Va después de registrar los subcomandos.
 	localize(rootCmd)
-}
-
-// notImplemented es el cuerpo compartido de los stubs de F0: avisa, en tono
-// cercano, de que el comando todavía no hace nada.
-func notImplemented(name string) func(*cobra.Command, []string) error {
-	return func(cmd *cobra.Command, _ []string) error {
-		fmt.Printf("«dots %s» todavía no hace nada: es un esqueleto de F0.\n", name)
-		return nil
-	}
 }
 
 // Root devuelve la raíz del árbol de comandos, ya completa y en castellano

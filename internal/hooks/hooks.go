@@ -10,7 +10,7 @@ import (
 )
 
 // Points son los puntos de ciclo de vida válidos, en el orden en que se disparan
-// durante un init (ADR 0007). update reutiliza post-link y post-packages.
+// durante un init. update reutiliza post-link y post-packages.
 var Points = []string{"post-link", "post-packages", "post-init"}
 
 // Context es lo que se pasa a cada hook (y al post de los externals) por

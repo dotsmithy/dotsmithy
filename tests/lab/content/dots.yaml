@@ -1,4 +1,4 @@
 version: 1
-profiles: { minipc: { description: "lab", machine: minipc } }
+profiles: { laptop: { description: "lab", machine: laptop } }
 packages: { managers: [dnf] }
 hooks: { points: [post-link, post-packages, post-init] }

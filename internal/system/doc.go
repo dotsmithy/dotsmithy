@@ -1,5 +1,5 @@
 // Paquete system: ficheros de sistema fuera de $HOME (/etc, systemd, sudoers).
-// Es la única parte del motor que necesita root (ADR 0012).
+// Es la única parte del motor que necesita root.
 //
 // Responsabilidad: colocar ficheros en el sistema por symlink o copia. Para las
 // copias con validación, aplica el patrón anti-lockout: copia a un temporal,

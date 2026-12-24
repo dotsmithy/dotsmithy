@@ -9,7 +9,7 @@ import (
 
 func TestSaveLoadRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sub", "state.yaml")
-	in := &State{Profile: "minipc", Content: "/home/x/content", Remote: "git@github.com:x/c.git"}
+	in := &State{Profile: "laptop", Content: "/home/x/content", Remote: "git@github.com:x/c.git"}
 	if err := Save(path, in); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 
 func TestRemoteOmitidoSiVacio(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.yaml")
-	if err := Save(path, &State{Profile: "minipc", Content: "/c"}); err != nil {
+	if err := Save(path, &State{Profile: "laptop", Content: "/c"}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
@@ -69,15 +69,15 @@ func TestLoadDefaultNoExiste(t *testing.T) {
 func TestLoadDefaultExiste(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", tmp)
-	if err := SaveDefault(&State{Profile: "minipc", Content: "/c"}); err != nil {
+	if err := SaveDefault(&State{Profile: "laptop", Content: "/c"}); err != nil {
 		t.Fatal(err)
 	}
 	s, found, err := LoadDefault()
 	if err != nil || !found {
 		t.Fatalf("esperaba encontrarlo: found=%v err=%v", found, err)
 	}
-	if s.Profile != "minipc" {
-		t.Errorf("perfil: quiero minipc, tengo %q", s.Profile)
+	if s.Profile != "laptop" {
+		t.Errorf("perfil: quiero laptop, tengo %q", s.Profile)
 	}
 }
 

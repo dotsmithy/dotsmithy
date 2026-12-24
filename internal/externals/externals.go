@@ -65,7 +65,7 @@ func applyOne(ext manifest.External, ctx Context, dryRun bool, log func(string))
 	if ext.Post == "" {
 		return nil
 	}
-	// El post corre al traerlo y cuando cambia (ADR 0009).
+	// El post corre al traerlo y cuando cambia.
 	if !changed {
 		log(fmt.Sprintf("= %s (sin cambios, no re-ejecuto post)", ext.Dest))
 		return nil
