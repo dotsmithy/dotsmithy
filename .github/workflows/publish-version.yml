@@ -1,0 +1,149 @@
+# Publicar versión: la única forma de sacar una versión de dotsmithy.
+#
+# Se lanza a mano con la versión, y de ella sale lo demás:
+#
+#   vX.Y.Z            final o parche, desde main (o desde el PR de un hotfix, si se da)
+#   vX.Y.Z-rc.N       candidata, desde main
+#   vX.Y.Z-<feature>.N  beta, desde <feature>/main
+#
+# Comprueba que la versión cuadra, enseña qué entra, pasa los tests sobre ese commit y
+# espera la aprobación del entorno «release». Solo entonces pone el tag, que es lo que
+# lanza release.yml, docs.yml y template-sync.yml. Rechazar no deja nada creado.
+#
+# Cómo se reparten los permisos:
+#
+# - «check» y «tests» solo leen y no tienen secretos. «tests» es el único que ejecuta el
+#   código que se publica, que puede venir de un fork, y no puede escribir en la caché.
+# - «publish» es el único que puede poner el tag. Lo hace con el token de una GitHub App
+#   cuya clave está en el entorno «release»: no existe hasta que se aprueba. Tiene que
+#   ser una App porque lo que hace GITHUB_TOKEN no lanza otros workflows.
+#
+# El commit se fija en «check» y es el mismo hasta el final, aunque la rama avance.
+name: Publicar versión
+run-name: Publicar ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión: v1.1.0, v1.1.0-rc.1 (candidata) o v1.1.0-<feature>.1 (beta)"
+        required: true
+        type: string
+      hotfix_pr:
+        description: "Solo si un hotfix sale solo: número de su PR"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Una publicación a la vez: la que está esperando aprobación no se cancela.
+concurrency:
+  group: publish-version
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: comprobar y resumir
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      # El entorno «release» tampoco se abre fuera de main. Esto es para decirlo claro y
+      # desde el principio.
+      - name: comprobar que se lanza desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Lánzalo desde main: las comprobaciones que valen son las suyas."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: comprobar la versión
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          HOTFIX_PR: ${{ inputs.hotfix_pr }}
+        run: |
+          go run ./tools/release plan -version "$VERSION" -pr "$HOTFIX_PR" \
+            -main "$GITHUB_SHA" -repo "$GITHUB_REPOSITORY" -actor "$GITHUB_ACTOR"
+
+  tests:
+    name: tests
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+    permissions:
+      contents: read
+    cache-mode: read
+
+  publish:
+    name: poner el tag
+    needs: [check, tests]
+    runs-on: ubuntu-latest
+    environment: release
+    # El token de la App hace todo el trabajo: el del workflow no necesita nada.
+    permissions: {}
+    env:
+      VERSION: ${{ inputs.version }}
+      HOTFIX_PR: ${{ inputs.hotfix_pr }}
+      SHA: ${{ needs.check.outputs.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: token de la App para el tag
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      # Crear la referencia falla si el tag ya existe: nunca pisa uno publicado.
+      - name: poner el tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$VERSION" -f object="$SHA" -f type=commit \
+            -f message="$VERSION"$'\n\n'"Publicada por $GITHUB_ACTOR: $RUN_URL" --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$VERSION" -f sha="$tag" --silent
+          echo "Tag $VERSION puesto en $SHA. El resto lo hace el workflow Release."
+
+      # El hotfix ya está publicado: falta que llegue a main, para que el fallo no vuelva
+      # en la versión siguiente. Si no se puede encolar (p.ej. por un conflicto), se avisa
+      # y no se da por fallida una versión que ya ha salido.
+      - name: token de la App para la cola
+        id: queue
+        if: inputs.hotfix_pr != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - name: encolar el PR del hotfix
+        if: inputs.hotfix_pr != ''
+        env:
+          GH_TOKEN: ${{ steps.queue.outputs.token }}
+        run: |
+          number="${HOTFIX_PR#\#}"
+          # expectedHeadOid: solo entra en la cola si el PR sigue en el commit publicado.
+          if id=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .node_id) &&
+            gh api graphql -f id="$id" -f sha="$SHA" --silent -f query='
+              mutation($id: ID!, $sha: GitObjectID!) {
+                enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $sha}) {
+                  mergeQueueEntry { position }
+                }
+              }'; then
+            echo "PR #$number en la cola de merge."
+          else
+            echo "::warning::$VERSION ya está publicada, pero no he podido encolar el PR #$number. Mergéalo a mano, o el fallo volverá en la próxima versión."
+          fi

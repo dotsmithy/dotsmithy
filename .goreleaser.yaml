@@ -46,6 +46,9 @@ checksum:
 # versión final se salta los -rc, para que v1.1.0 cuente todo desde v1.0.x y no solo
 # desde el último rc. Se hace ahí porque git.ignore_tags y tag_sort: smartsemver son
 # de goreleaser Pro.
+#
+# Si cambias los grupos o los filtros, cámbialos también en tools/release/summary.go: el
+# resumen que se lee antes de publicar enseña estos mismos apartados.
 changelog:
   use: git
   sort: asc
