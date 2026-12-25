@@ -109,19 +109,63 @@ func TestStatusText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{
-		"dotsmithy dev\n",
-		"  perfil      laptop\n",
-		"  máquina     lap\n",
-		"  dimensiones ux=desktop, identity=work\n",
-		"  capas       shared → ux/desktop → identity/work → machines/lap\n",
-		"  contenido   " + content + "\n",
-		"  remoto      git@example.com:yo/dots.git\n",
-		"  git         el contenido no es un repo git\n",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("falta %q en la salida:\n%s", want, out)
+	want := `dotsmithy dev
+
+Máquina
+  perfil      laptop
+  máquina     lap
+  dimensiones ux=desktop, identity=work
+  capas       shared → ux/desktop → identity/work → machines/lap
+
+Contenido
+  carpeta     ` + content + `
+  remoto      git@example.com:yo/dots.git
+  - no es un repo git
+`
+	if out != want {
+		t.Errorf("tengo:\n%s\nquiero:\n%s", out, want)
+	}
+}
+
+func TestStatusShort(t *testing.T) {
+	isolateStatus(t)
+	content := writeStatusContent(t)
+	saveStatusState(t, content, "")
+
+	for _, flag := range []string{"--short", "-s"} {
+		out, err := runStatus(t, flag)
+		if err != nil {
+			t.Fatal(err)
 		}
+		want := "dotsmithy dev · perfil laptop (ux=desktop, identity=work)\n" +
+			"shared → ux/desktop → identity/work → machines/lap\n" +
+			content + " · - no es un repo git\n"
+		if out != want {
+			t.Errorf("%s:\n%s\nquiero:\n%s", flag, out, want)
+		}
+	}
+
+	// Los formatos para scripts no tienen versión corta.
+	if _, err := runStatus(t, "--short", "--format", "json"); err == nil {
+		t.Error("--short con --format json debería dar error")
+	}
+}
+
+func TestStatusShortensHome(t *testing.T) {
+	isolateStatus(t)
+	content := writeStatusContent(t)
+	t.Setenv("HOME", filepath.Dir(content))
+	saveStatusState(t, content, "")
+	out, err := runStatus(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "  carpeta     ~/"+filepath.Base(content)+"\n") {
+		t.Errorf("la carpeta debería salir con ~:\n%s", out)
+	}
+	// Para scripts, la ruta entera.
+	if out, _ = runStatus(t, "--format", "json"); !strings.Contains(out, content) {
+		t.Errorf("en JSON la ruta va entera:\n%s", out)
 	}
 }
 
@@ -201,33 +245,43 @@ func TestStatusGit(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_DATE", "2026-03-14T12:00:00")
 	git(t, content, "commit", "-q", "-m", "inicio")
 
-	gitLine := func() string {
+	// after devuelve lo que sale detrás de la versión del contenido, sin sangría, y la
+	// última parte de --short.
+	after := func() (string, string) {
 		t.Helper()
 		out, err := runStatus(t)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, l := range strings.Split(out, "\n") {
-			if strings.HasPrefix(l, "  git ") {
-				return strings.TrimSpace(strings.TrimPrefix(l, "  git"))
-			}
+		hash := gitOutput(content, "rev-parse", "HEAD")[:7] // el del último commit
+		_, rest, found := strings.Cut(out, "  versión     main · "+hash+" (2026-03-14)\n")
+		if !found {
+			t.Fatalf("no sale la versión %s:\n%s", hash, out)
 		}
-		t.Fatalf("no hay línea de git:\n%s", out)
-		return ""
+		short, err := runStatus(t, "--short")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, shortRest, found := strings.Cut(short, " · main "+hash+" (2026-03-14) · ")
+		if !found {
+			t.Fatalf("no sale la versión %s en --short:\n%s", hash, short)
+		}
+		return strings.TrimSpace(strings.ReplaceAll(rest, "\n  ", "\n")), strings.TrimSpace(shortRest)
 	}
 
 	steps := []struct {
 		name  string
 		setup func()
 		want  string
+		short string
 	}{
 		{"limpio y sin upstream", func() {},
-			"rama main · commit <hash> (2026-03-14) · sin cambios · sin rama remota configurada"},
+			"✓ sin cambios locales\n- sin rama remota configurada", "- sin rama remota configurada"},
 		{"con un fichero nuevo", func() {
 			if err := os.WriteFile(filepath.Join(content, "nuevo"), []byte("x"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-		}, "rama main · commit <hash> (2026-03-14) · 1 fichero(s) con cambios sin commitear · sin rama remota configurada"},
+		}, "! 1 fichero con cambios sin commitear\n- sin rama remota configurada", "! 1 fichero con cambios sin commitear"},
 		{"subido al remoto", func() {
 			remote := filepath.Join(t.TempDir(), "remote.git")
 			git(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
@@ -235,21 +289,19 @@ func TestStatusGit(t *testing.T) {
 			git(t, content, "commit", "-q", "-m", "nuevo")
 			git(t, content, "remote", "add", "origin", remote)
 			git(t, content, "push", "-q", "-u", "origin", "main")
-		}, "rama main · commit <hash> (2026-03-14) · sin cambios · todo subido a origin/main"},
+		}, "✓ sin cambios locales\n✓ sin commits por subir", "✓ nada por subir"},
 		{"con un commit sin subir", func() {
 			if err := os.WriteFile(filepath.Join(content, "otro"), []byte("y"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			git(t, content, "add", ".")
 			git(t, content, "commit", "-q", "-m", "otro")
-		}, "rama main · commit <hash> (2026-03-14) · sin cambios · 1 commit(s) sin subir a origin/main"},
+		}, "✓ sin cambios locales\n! 1 commit por subir", "! 1 commit por subir"},
 	}
 	for _, s := range steps {
 		s.setup()
-		// El hash cambia en cada paso: tiene que ser siempre el del último commit.
-		want := strings.Replace(s.want, "<hash>", gitOutput(content, "rev-parse", "HEAD")[:7], 1)
-		if got := gitLine(); got != want {
-			t.Errorf("%s:\n tengo %q\nquiero %q", s.name, got, want)
+		if got, short := after(); got != s.want || short != s.short {
+			t.Errorf("%s:\n tengo %q y %q\nquiero %q y %q", s.name, got, short, s.want, s.short)
 		}
 	}
 
@@ -275,7 +327,7 @@ func TestStatusGitWithoutCommits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(out, "commit ") {
-		t.Errorf("sin commits no debería enseñar ninguno:\n%s", out)
+	if strings.Contains(out, "versión") || !strings.Contains(out, "  - aún no tiene commits\n") {
+		t.Errorf("sin commits debería decirlo, sin versión:\n%s", out)
 	}
 }

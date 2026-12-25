@@ -14,6 +14,7 @@ import (
 
 	"go.kreikol.dev/dotsmithy/internal/hooks"
 	"go.kreikol.dev/dotsmithy/internal/state"
+	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
 // Formatos de salida de status.
@@ -31,6 +32,7 @@ var errNoState = errors.New("esta máquina aún no está montada con dotsmithy: 
 // (perfil, máquina, dimensiones, pila de capas y contenido). Es solo lectura.
 func newStatusCmd() *cobra.Command {
 	var contentDir, profile, format string
+	var short bool
 
 	cmd := &cobra.Command{
 		Use:   "status",
@@ -39,8 +41,11 @@ func newStatusCmd() *cobra.Command {
 		Long: `status te cuenta cómo está montada esta máquina: qué perfil tiene, qué
 máquina es, qué valor toma en cada dimensión, qué capas forman su pila y dónde
 está el contenido. Si el contenido es un repo git, también la rama, en qué commit
-está, si tienes cambios sin commitear y si hay commits sin subir (según lo que
-sabe tu repo local: no hace fetch). No toca nada.
+está, si tienes cambios sin commitear y si te quedan commits por subir. No se
+conecta al remoto, así que no sabe si allí hay algo nuevo: eso lo trae «dots
+update». No toca nada.
+
+Con --short lo resume en tres líneas.
 
 Con --format eliges la salida: text (por defecto) para leerla tú; env, con
 líneas VAR=valor listas para hacer «source» en bash (DOTS_PROFILE, DOTS_MACHINE,
@@ -56,6 +61,9 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 			if format != statusFormatText && format != statusFormatEnv && format != statusFormatJSON {
 				return fmt.Errorf("no conozco el formato %q: usa text, env o json", format)
 			}
+			if short && format != statusFormatText {
+				return fmt.Errorf("--short es para leerlo tú y --format %s para scripts: usa uno de los dos", format)
+			}
 			info, err := collectStatus(profile, contentDir)
 			if err != nil {
 				return err
@@ -67,7 +75,13 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 			case statusFormatJSON:
 				return writeStatusJSON(out, info)
 			default:
-				writeStatusText(out, info)
+				p := ui.NewPrinter(out, cmd.ErrOrStderr(), verbose)
+				applyPreferences(p)
+				if short {
+					writeStatusShort(p, info)
+				} else {
+					writeStatusText(p, info)
+				}
 			}
 			return nil
 		},
@@ -76,6 +90,7 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 	cmd.Flags().StringVar(&contentDir, "content", "", "ruta al repo de contenido (por defecto: la del estado local, o el directorio actual)")
 	cmd.Flags().StringVar(&profile, "profile", "", "perfil del que enseñar el estado (por defecto: el del estado local)")
 	cmd.Flags().StringVar(&format, "format", statusFormatText, "formato de salida: text, env o json")
+	cmd.Flags().BoolVarP(&short, "short", "s", false, "solo lo esencial, en tres líneas")
 	return cmd
 }
 
@@ -192,46 +207,135 @@ func gitOutput(dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// writeStatusText escribe la salida para personas.
-func writeStatusText(w io.Writer, info *statusInfo) {
-	fmt.Fprintf(w, "dotsmithy %s\n\n", info.Version)
-	line := func(label, value string) { fmt.Fprintf(w, "  %-11s %s\n", label, value) }
-	line("perfil", info.Profile)
-	line("máquina", info.Machine)
-	if len(info.Params) > 0 {
-		parts := make([]string, 0, len(info.Params))
-		for _, p := range info.Params {
-			parts = append(parts, p.Dimension+"="+p.Value)
+// writeStatusText escribe la salida para personas: un bloque con lo que es esta
+// máquina y otro con el contenido. Lo que está pendiente en git va en líneas propias,
+// para que se vea.
+func writeStatusText(p *ui.Printer, info *statusInfo) {
+	p.Print(func(sh ui.Sheet) string {
+		var b strings.Builder
+		// La etiqueta se rellena antes de darle color: los códigos no ocupan sitio.
+		field := func(label, value string) {
+			fmt.Fprintf(&b, "  %s %s\n", sh.Dim(fmt.Sprintf("%-11s", label)), value)
 		}
-		line("dimensiones", strings.Join(parts, ", "))
+
+		fmt.Fprintf(&b, "%s\n\n", sh.Title(ui.PhaseName{Name: "dotsmithy " + info.Version, Emoji: "🔨"}))
+		fmt.Fprintf(&b, "%s\n", sh.Title(ui.PhaseName{Name: "Máquina", Emoji: "💻"}))
+		field("perfil", sh.Strong(info.Profile))
+		field("máquina", info.Machine)
+		if len(info.Params) > 0 {
+			field("dimensiones", paramList(info.Params))
+		}
+		field("capas", layerList(sh, info.Layers))
+
+		fmt.Fprintf(&b, "\n%s\n", sh.Title(phaseContent))
+		field("carpeta", ui.ShortPath(info.Content))
+		if info.Remote != "" {
+			field("remoto", info.Remote)
+		}
+		if v := contentVersion(sh, info.Git, " · "); v != "" {
+			field("versión", v)
+		}
+		for _, n := range gitNotes(info.Git) {
+			fmt.Fprintf(&b, "  %s\n", sh.Mark(n.state, n.text))
+		}
+		return b.String()
+	})
+}
+
+// writeStatusShort escribe lo esencial en tres líneas: versión y perfil, capas, y
+// contenido. De git solo cuenta lo pendiente, si hay algo.
+func writeStatusShort(p *ui.Printer, info *statusInfo) {
+	p.Print(func(sh ui.Sheet) string {
+		sep := " " + sh.Dim("·") + " "
+		who := "perfil " + sh.Strong(info.Profile)
+		if len(info.Params) > 0 {
+			who += " " + sh.Dim("("+paramList(info.Params)+")")
+		}
+		where := []string{ui.ShortPath(info.Content)}
+		if v := contentVersion(sh, info.Git, " "); v != "" {
+			where = append(where, v)
+		}
+		where = append(where, shortGitNote(sh, gitNotes(info.Git)))
+
+		return sh.Title(ui.PhaseName{Name: "dotsmithy " + info.Version, Emoji: "🔨"}) + sep + who + "\n" +
+			sh.Icon("📚", layerList(sh, info.Layers)) + "\n" +
+			sh.Icon(phaseContent.Emoji, strings.Join(where, sep)) + "\n"
+	})
+}
+
+// paramList escribe las dimensiones como «ux=desktop, identity=work».
+func paramList(params []statusParam) string {
+	parts := make([]string, 0, len(params))
+	for _, p := range params {
+		parts = append(parts, p.Dimension+"="+p.Value)
 	}
-	line("capas", strings.Join(info.Layers, " → "))
-	line("contenido", info.Content)
-	if info.Remote != "" {
-		line("remoto", info.Remote)
+	return strings.Join(parts, ", ")
+}
+
+// layerList escribe la pila de capas, de la primera a la que más manda.
+func layerList(sh ui.Sheet, layers []string) string {
+	return strings.Join(layers, " "+sh.Dim("→")+" ")
+}
+
+// contentVersion dice en qué rama y commit está el contenido. Vacío si no es un repo
+// git o aún no tiene commits.
+func contentVersion(sh ui.Sheet, g *statusGit, sep string) string {
+	if g == nil || g.Commit == "" {
+		return ""
 	}
-	if info.Git == nil {
-		line("git", "el contenido no es un repo git")
-		return
+	return fmt.Sprintf("%s%s%s (%s)", g.Branch, sep, sh.Accent(shortCommit(g.Commit)), g.Date)
+}
+
+// gitNote es algo que contar del contenido como repo git.
+type gitNote struct {
+	state ui.State
+	text  string
+}
+
+// gitNotes cuenta qué hay pendiente en el contenido como repo git: cambios sin commitear
+// y commits por subir. Habla solo de lo de esta máquina: status no hace fetch, así que no
+// sabe si en el remoto hay algo nuevo, y el texto no debe darlo a entender.
+func gitNotes(g *statusGit) []gitNote {
+	if g == nil {
+		return []gitNote{{ui.None, "no es un repo git"}}
 	}
-	parts := []string{"rama " + info.Git.Branch}
-	if info.Git.Commit != "" {
-		parts = append(parts, fmt.Sprintf("commit %s (%s)", shortCommit(info.Git.Commit), info.Git.Date))
+	var notes []gitNote
+	if g.Commit == "" {
+		notes = append(notes, gitNote{ui.None, "aún no tiene commits"})
 	}
-	if info.Git.Changes == 0 {
-		parts = append(parts, "sin cambios")
+	if g.Changes == 0 {
+		notes = append(notes, gitNote{ui.Done, "sin cambios locales"})
 	} else {
-		parts = append(parts, fmt.Sprintf("%d fichero(s) con cambios sin commitear", info.Git.Changes))
+		notes = append(notes, gitNote{ui.Warn, ui.Count(g.Changes, "fichero", "ficheros") + " con cambios sin commitear"})
 	}
 	switch {
-	case info.Git.Upstream == "":
-		parts = append(parts, "sin rama remota configurada")
-	case info.Git.Ahead > 0:
-		parts = append(parts, fmt.Sprintf("%d commit(s) sin subir a %s", info.Git.Ahead, info.Git.Upstream))
+	case g.Upstream == "":
+		notes = append(notes, gitNote{ui.None, "sin rama remota configurada"})
+	case g.Ahead > 0:
+		notes = append(notes, gitNote{ui.Warn, ui.Count(g.Ahead, "commit", "commits") + " por subir"})
 	default:
-		parts = append(parts, "todo subido a "+info.Git.Upstream)
+		notes = append(notes, gitNote{ui.Done, "sin commits por subir"})
 	}
-	line("git", strings.Join(parts, " · "))
+	return notes
+}
+
+// shortGitNote resume las notas en una: los avisos si los hay, y si no, la última, que
+// es la que habla de lo que queda por subir.
+func shortGitNote(sh ui.Sheet, notes []gitNote) string {
+	var pending []string
+	for _, n := range notes {
+		if n.state == ui.Warn {
+			pending = append(pending, n.text)
+		}
+	}
+	if len(pending) > 0 {
+		return sh.Mark(ui.Warn, strings.Join(pending, ", "))
+	}
+	last := notes[len(notes)-1]
+	if last.state == ui.Done {
+		return sh.Mark(ui.Done, "nada por subir")
+	}
+	return sh.Mark(last.state, last.text)
 }
 
 // shortCommit abrevia un hash a 7 caracteres, como hace git.

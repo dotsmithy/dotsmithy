@@ -93,16 +93,26 @@ cuenta `dots status`:
 
 ```console
 $ dots status
-dotsmithy 1.0.0
+dotsmithy 1.1.0
 
+Máquina
   perfil      laptop
   máquina     laptop
   dimensiones ux=desktop
   capas       shared → ux/desktop → machines/laptop
-  contenido   /home/tu/.local/share/dots/content
+
+Contenido
+  carpeta     ~/.local/share/dots/content
   remoto      git@github.com:tu-usuario/mis-dots.git
-  git         rama main · commit 3f9c2ab (2026-03-14) · 1 fichero(s) con cambios sin commitear · todo subido a origin/main
+  versión     main · 3f9c2ab (2026-03-14)
+  ! 1 fichero con cambios sin commitear
+  ✓ sin commits por subir
 ```
+
+Con `dots status --short` (o `-s`) lo tienes en tres líneas.
+
+`dots status` no se conecta al remoto: te dice lo que tienes pendiente de subir, no si
+hay algo nuevo que traer. Eso lo hace `dots update`.
 
 > [!TIP]
 > Si quieres usar esos datos en tus dotfiles (por ejemplo, para enseñar el perfil
