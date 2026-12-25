@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"go.kreikol.dev/dotsmithy/internal/state"
 	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
@@ -48,6 +49,7 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 			return run.Finish(func() error {
 				// 1) Traer los cambios del contenido (si es un repo git).
 				ph := run.Next()
+				migrateState(ph)
 				pulled, err := pullContent(ph, contentDir)
 				if err != nil {
 					return err
@@ -70,6 +72,20 @@ Perfil y contenido se resuelven como en link: flags o el estado local.`,
 	cmd.Flags().StringVar(&contentDir, "content", "", "ruta al repo de contenido (por defecto: la del estado local)")
 	cmd.Flags().BoolVar(&backup, "backup", false, "si hay ficheros reales donde irían symlinks, respáldalos (.dots-bak) y enlaza")
 	return cmd
+}
+
+// migrateState pasa el estado a su sitio actual si aún está en el de la v1.0. Si no
+// puede, avisa y sigue: el antiguo se sigue leyendo.
+func migrateState(ph *ui.Phase) {
+	if dryRun {
+		return
+	}
+	path, moved, err := state.MigrateDefault()
+	if err != nil {
+		ph.Line(ui.Warn, fmt.Sprintf("no he podido mover el estado a su sitio nuevo: %v", err))
+	} else if moved {
+		ph.Line(ui.Changed, "el estado de esta máquina ahora está en "+path)
+	}
 }
 
 // pullResult es cómo ha quedado el contenido tras el pull, para el resumen.

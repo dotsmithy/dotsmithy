@@ -3,8 +3,11 @@
 // Lo que cambia por máquina no es el manifiesto, sino el "contexto de
 // instalación": qué perfil está activo aquí y dónde está el repo de contenido.
 // Eso se resuelve una vez en `dots init` y se guarda fuera del repo, en
-// ~/.config/dots/state.yaml, para que el resto de comandos no tengan que
+// ~/.local/state/dots/state.yaml, para que el resto de comandos no tengan que
 // repetirlo.
+//
+// Hasta la v1.0 estaba en ~/.config/dots/state.yaml. Si aún está ahí, se lee de ahí, y
+// «dots init» y «dots update» lo pasan al sitio nuevo.
 package state
 
 import (
@@ -33,9 +36,32 @@ type State struct {
 	Remote string `yaml:"remote,omitempty"`
 }
 
-// DefaultPath devuelve la ruta canónica del estado: $XDG_CONFIG_HOME/dots/state.yaml
-// (o ~/.config/dots/state.yaml si XDG no está definido).
+// Dir es la carpeta de lo que dots guarda para sí en esta máquina (el estado y los
+// logs): $XDG_STATE_HOME/dots, o ~/.local/state/dots si XDG no está definido.
+func Dir() (string, error) {
+	dir := os.Getenv("XDG_STATE_HOME")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("no he podido averiguar tu HOME: %w", err)
+		}
+		dir = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(dir, "dots"), nil
+}
+
+// DefaultPath devuelve la ruta canónica del estado, dentro de Dir.
 func DefaultPath() (string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "state.yaml"), nil
+}
+
+// legacyPath es donde estaba el estado hasta la v1.0: $XDG_CONFIG_HOME/dots/state.yaml
+// (o ~/.config/dots/state.yaml).
+func legacyPath() (string, error) {
 	cfg, err := os.UserConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("no he podido averiguar tu directorio de config: %w", err)
@@ -59,7 +85,8 @@ func Load(path string) (*State, error) {
 	return &s, nil
 }
 
-// LoadDefault carga el estado de la ruta canónica. found indica si existía; si no
+// LoadDefault carga el estado de la ruta canónica o, si ahí no está, de la antigua. No
+// mueve nada: así los comandos de solo lectura no tocan el disco. found indica si existía; si no
 // existe, devuelve (nil, false, nil) sin error (es un caso normal: falta init).
 func LoadDefault() (s *State, found bool, err error) {
 	path, err := DefaultPath()
@@ -67,6 +94,12 @@ func LoadDefault() (s *State, found bool, err error) {
 		return nil, false, err
 	}
 	s, err = Load(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		if path, err = legacyPath(); err != nil {
+			return nil, false, err
+		}
+		s, err = Load(path)
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
 	}
@@ -91,11 +124,39 @@ func Save(path string, s *State) error {
 	return nil
 }
 
-// SaveDefault guarda el estado en la ruta canónica.
+// SaveDefault guarda el estado en la ruta canónica y, si quedaba uno en la antigua, lo
+// quita.
 func SaveDefault(s *State) error {
 	path, err := DefaultPath()
 	if err != nil {
 		return err
 	}
-	return Save(path, s)
+	if err := Save(path, s); err != nil {
+		return err
+	}
+	// Si no se puede quitar no pasa nada: manda siempre el nuevo.
+	if old, err := legacyPath(); err == nil {
+		_ = os.Remove(old)
+	}
+	return nil
+}
+
+// MigrateDefault pasa el estado de la ruta antigua a la canónica, si solo está en la
+// antigua. moved indica si lo ha movido, y path, dónde está ahora. Si falla, el antiguo
+// se queda como estaba.
+func MigrateDefault() (path string, moved bool, err error) {
+	if path, err = DefaultPath(); err != nil {
+		return "", false, err
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return path, false, err
+	}
+	s, found, err := LoadDefault()
+	if err != nil || !found {
+		return path, false, err
+	}
+	if err := SaveDefault(s); err != nil {
+		return path, false, err
+	}
+	return path, true, nil
 }

@@ -40,7 +40,8 @@ func TestRemoteOmitidoSiVacio(t *testing.T) {
 
 func TestDefaultPathRespetaXDG(t *testing.T) {
 	tmp := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", tmp)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", tmp)
 	got, err := DefaultPath()
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +55,7 @@ func TestDefaultPathRespetaXDG(t *testing.T) {
 func TestLoadDefaultNoExiste(t *testing.T) {
 	// XDG apuntando a un tmp vacío: no hay estado todavía.
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	s, found, err := LoadDefault()
 	if err != nil {
 		t.Fatalf("no esperaba error cuando falta el estado: %v", err)
@@ -68,7 +70,8 @@ func TestLoadDefaultNoExiste(t *testing.T) {
 
 func TestLoadDefaultExiste(t *testing.T) {
 	tmp := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", tmp)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", tmp)
 	if err := SaveDefault(&State{Profile: "laptop", Content: "/c"}); err != nil {
 		t.Fatal(err)
 	}
@@ -89,5 +92,92 @@ func TestLoadCorrupto(t *testing.T) {
 	}
 	if _, err := Load(path); err == nil {
 		t.Fatal("esperaba error por estado corrupto")
+	}
+}
+
+// legacyState deja un estado en la ruta antigua, como el de una máquina montada con la
+// v1.0. Devuelve la ruta antigua y la nueva.
+func legacyState(t *testing.T, body string) (old, current string) {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	old, err := legacyPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current, err = DefaultPath(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return old, current
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func TestLoadDefaultReadsLegacyWithoutMovingIt(t *testing.T) {
+	old, current := legacyState(t, "profile: laptop\ncontent: /c\n")
+	s, found, err := LoadDefault()
+	if err != nil || !found || s.Profile != "laptop" {
+		t.Fatalf("esperaba leer el antiguo: s=%+v found=%v err=%v", s, found, err)
+	}
+	if !exists(old) || exists(current) {
+		t.Error("leer no debería mover el estado")
+	}
+}
+
+func TestMigrateDefault(t *testing.T) {
+	old, current := legacyState(t, "profile: laptop\ncontent: /c\nremote: r\n")
+	path, moved, err := MigrateDefault()
+	if err != nil || !moved || path != current {
+		t.Fatalf("path=%q moved=%v err=%v", path, moved, err)
+	}
+	s, err := Load(current)
+	if err != nil || *s != (State{Profile: "laptop", Content: "/c", Remote: "r"}) {
+		t.Errorf("estado movido: %+v, %v", s, err)
+	}
+	if exists(old) {
+		t.Error("el antiguo debería haberse quitado")
+	}
+	if _, moved, err := MigrateDefault(); moved || err != nil {
+		t.Errorf("la segunda vez no hay nada que mover: moved=%v err=%v", moved, err)
+	}
+}
+
+func TestMigrateDefaultKeepsCorruptLegacy(t *testing.T) {
+	old, current := legacyState(t, "basura: [")
+	if _, moved, err := MigrateDefault(); moved || err == nil {
+		t.Errorf("un estado roto no se mueve: moved=%v err=%v", moved, err)
+	}
+	if !exists(old) || exists(current) {
+		t.Error("el antiguo debería seguir en su sitio")
+	}
+}
+
+func TestCurrentStateWinsOverLegacy(t *testing.T) {
+	old, _ := legacyState(t, "profile: viejo\ncontent: /v\n")
+	path, err := DefaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, &State{Profile: "nuevo", Content: "/n"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, err := LoadDefault(); err != nil || s.Profile != "nuevo" {
+		t.Errorf("manda el nuevo: %+v, %v", s, err)
+	}
+	// Guardar (dots init) quita el antiguo, para que no queden dos.
+	if err := SaveDefault(&State{Profile: "nuevo", Content: "/n"}); err != nil {
+		t.Fatal(err)
+	}
+	if exists(old) {
+		t.Error("al guardar debería quitarse el antiguo")
 	}
 }
