@@ -231,14 +231,14 @@ func TestPlanBeta(t *testing.T) {
 	sha := r.commit("feat(managed): copy files (#5)", "m.txt")
 	r.push("managed/main")
 
-	p, err := r.plan("v1.1.0-managed.1", "", fakeGitHub{})
+	p, err := r.plan("v1.1.0-beta.managed.1", "", fakeGitHub{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.SHA != sha || p.Source != "managed/main" {
 		t.Errorf("sale %+v", p)
 	}
-	_, err = r.plan("v1.1.0-other.1", "", fakeGitHub{})
+	_, err = r.plan("v1.1.0-beta.other.1", "", fakeGitHub{})
 	wantErr(t, err, "no existe la rama «other/main»")
 }
 
@@ -331,24 +331,24 @@ func TestPreviousRef(t *testing.T) {
 	first := r.git("rev-list", "--max-parents=0", "HEAD")
 	tag := func(name string) { r.commit("fix: before "+name, "x.txt"); r.git("tag", name) }
 	r.git("switch", "--quiet", "-c", "managed/main")
-	tag("v1.1.0-managed.1")
+	tag("v1.1.0-beta.managed.1")
 	r.git("switch", "--quiet", "main")
 	tag("v1.1.0-rc.1")
 	r.git("switch", "--quiet", "managed/main")
 	r.git("merge", "--quiet", "--no-edit", "-s", "ours", "main")
-	tag("v1.1.0-managed.2")
+	tag("v1.1.0-beta.managed.2")
 	r.git("switch", "--quiet", "main")
 	tag("v1.1.0-rc.2")
 	// La final sale sobre el mismo commit que su última candidata.
 	r.git("tag", "v1.1.0")
 
 	for name, want := range map[string]string{
-		"v1.0.0":           first,
-		"v1.1.0-managed.1": "v1.0.0",
-		"v1.1.0-managed.2": "v1.1.0-managed.1",
-		"v1.1.0-rc.1":      "v1.0.0",
-		"v1.1.0-rc.2":      "v1.1.0-rc.1",
-		"v1.1.0":           "v1.0.0",
+		"v1.0.0":                first,
+		"v1.1.0-beta.managed.1": "v1.0.0",
+		"v1.1.0-beta.managed.2": "v1.1.0-beta.managed.1",
+		"v1.1.0-rc.1":           "v1.0.0",
+		"v1.1.0-rc.2":           "v1.1.0-rc.1",
+		"v1.1.0":                "v1.0.0",
 	} {
 		v, err := parseVersion(name)
 		if err != nil {

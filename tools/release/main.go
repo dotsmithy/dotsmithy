@@ -54,7 +54,7 @@ func run(args []string, stdout io.Writer) error {
 // elegido en GITHUB_OUTPUT. Fuera de Actions, el resumen sale por pantalla.
 func runPlan(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
-	ver := fs.String("version", "", "versión a publicar (vX.Y.Z, vX.Y.Z-rc.N o vX.Y.Z-<feature>.N)")
+	ver := fs.String("version", "", "versión a publicar (vX.Y.Z, vX.Y.Z-rc.N o vX.Y.Z-beta.<feature>.N)")
 	pr := fs.String("pr", "", "número del PR de un hotfix que sale solo")
 	mainSHA := fs.String("main", "", "commit de main que se publica")
 	repoName := fs.String("repo", "dotsmithy/dotsmithy", "repo de GitHub")
