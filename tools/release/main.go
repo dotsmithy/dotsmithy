@@ -21,6 +21,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"go.kreikol.dev/dotsmithy/internal/version"
 )
 
 func main() {
@@ -90,7 +92,7 @@ func runPreviousTag(args []string, stdout io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("previous-tag necesita un tag, y solo uno")
 	}
-	v, err := parseVersion(args[0])
+	v, err := version.Parse(args[0])
 	if err != nil {
 		return err
 	}

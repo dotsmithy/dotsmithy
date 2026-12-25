@@ -17,7 +17,7 @@ const keepLogs = 20
 
 // logName reconoce los logs de dots. Limpiar solo borra lo que cuadre con esto:
 // cualquier otra cosa que haya en el directorio no es suya.
-var logName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}_\d{6}-[a-z]+(-\d+)?\.log$`)
+var logName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}_\d{6}-[a-z]+(-[a-z]+)*(-\d+)?\.log$`)
 
 // logFile es el log de una ejecución: el mismo relato que sale por la terminal,
 // sin color y con la hora en cada línea.

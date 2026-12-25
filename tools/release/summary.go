@@ -101,11 +101,11 @@ func (p plan) kind() string {
 	switch {
 	case p.PR != 0:
 		return "parche (hotfix que sale solo)"
-	case p.Version.candidate():
+	case p.Version.Candidate():
 		return "candidata"
-	case !p.Version.final():
+	case !p.Version.Final():
 		return "beta de " + p.Version.Name
-	case p.Version.patch():
+	case p.Version.IsPatch():
 		return "parche"
 	default:
 		return "versión final"
@@ -115,7 +115,7 @@ func (p plan) kind() string {
 // effects cuenta qué se pone en marcha al aprobar.
 func (p plan) effects() []string {
 	out := []string{fmt.Sprintf("Se pone el tag `%s` en ese commit y se publica la Release, con los paquetes firmados.", p.Version)}
-	if p.Version.final() {
+	if p.Version.Final() {
 		out = append(out,
 			"Pasa a ser la **última versión**: es la que baja el instalador.",
 			"Se actualizan la web de la documentación y la plantilla de contenido.")

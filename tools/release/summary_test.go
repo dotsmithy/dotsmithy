@@ -3,10 +3,12 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"go.kreikol.dev/dotsmithy/internal/version"
 )
 
 func TestRenderSummary(t *testing.T) {
-	v, err := parseVersion("v1.1.0-rc.1")
+	v, err := version.Parse("v1.1.0-rc.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +37,7 @@ func TestRenderSummary(t *testing.T) {
 		t.Error("los merge commits no van en el resumen")
 	}
 
-	p.Version, p.PR = version{Major: 1, Patch: 1}, 7
+	p.Version, p.PR = version.Version{Major: 1, Patch: 1}, 7
 	got = renderSummary(p, "o/r", "")
 	for _, want := range []string{"hotfix que sale solo", "**última versión**", "PR #7 entra en la cola"} {
 		if !strings.Contains(got, want) {

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"go.kreikol.dev/dotsmithy/internal/version"
 )
 
 // fakeGitHub responde sin red con lo que le pongan.
@@ -311,7 +313,7 @@ func TestPlanHotfixRejected(t *testing.T) {
 	r.git("merge", "--quiet", "--no-edit", "main")
 	check(r.hotfix(10), nil, "v1.0.1", "trae cambios de main")
 
-	for i, file := range []string{".github/workflows/release.yml", ".goreleaser.yaml", "tools/release/main.go"} {
+	for i, file := range []string{".github/workflows/release.yml", ".goreleaser.yaml", "tools/release/main.go", "internal/version/version.go"} {
 		r.git("switch", "--quiet", "-c", "hotfix/paths-"+strconv.Itoa(i), "v1.0.0")
 		r.commit("fix: urgent", file)
 		check(r.hotfix(20+i), nil, "v1.0.1", "cambia cómo se publica")
@@ -350,7 +352,7 @@ func TestPreviousRef(t *testing.T) {
 		"v1.1.0-rc.2":           "v1.1.0-rc.1",
 		"v1.1.0":                "v1.0.0",
 	} {
-		v, err := parseVersion(name)
+		v, err := version.Parse(name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -360,6 +362,26 @@ func TestPreviousRef(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("%s cuenta desde %s, se esperaba %s", name, got, want)
+		}
+	}
+}
+
+func TestCheckNext(t *testing.T) {
+	tags := []string{"v1.0.0-rc.3", "v1.0.0", "v1.1.0-rc.1", "v1.1.0-rc.2", "v1.1.0-beta.managed.4"}
+	for s, ok := range map[string]bool{
+		"v1.0.1": true, "v1.1.0": true, "v2.0.0": true,
+		"v1.1.0-rc.3": true, "v1.1.0-beta.managed.5": true, "v1.1.0-beta.other.1": true, "v2.0.0-rc.1": true,
+		"v1.0.0": false, "v1.1.0-rc.1": false, // ya existen
+		"v0.9.0": false, "v1.0.0-rc.4": false, // anteriores a la última
+		"v1.0.2": false, "v1.2.0": false, "v1.1.1": false, "v3.0.0": false, "v1.2.0-rc.1": false, // se saltan números
+		"v1.1.0-beta.managed.3": false, // anterior a la última beta
+	} {
+		v, err := version.Parse(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := checkNext(v, tags); (err == nil) != ok {
+			t.Errorf("%s: se esperaba ok=%v y sale %v", s, ok, err)
 		}
 	}
 }

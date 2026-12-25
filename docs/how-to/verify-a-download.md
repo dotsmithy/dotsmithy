@@ -40,8 +40,8 @@ instales ese fichero: bórralo y vuelve a bajarlo de la página de versiones.
 
 ## 3. Instala lo que has comprobado
 
-El instalador se baja su propia copia del paquete y no comprueba la firma. Para
-usar justo el fichero que acabas de comprobar, extrae el binario tú:
+El instalador y `dots self update` se bajan su propia copia del paquete y no comprueban
+la firma. Para usar justo el fichero que acabas de comprobar, extrae el binario tú:
 
 ```sh
 mkdir -p ~/.local/bin

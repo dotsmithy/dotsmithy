@@ -8,6 +8,8 @@ update hace pull de tu repo de contenido y vuelve a aplicar: enlaza lo
 nuevo (link + post-link), sincroniza paquetes (+ post-packages) y deja todo al
 día. No ejecuta post-init (eso es del primer init).
 
+No actualiza el propio dots: para eso está «dots self update».
+
 Perfil y contenido se resuelven como en link: flags o el estado local.
 
 ## Uso
