@@ -6,19 +6,32 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 )
 
-// rcName es el sufijo de las candidatas, reservado a main.
-const rcName = "rc"
+const (
+	// rcName es el sufijo de las candidatas, reservado a main.
+	rcName = "rc"
+	// betaPrefix va delante del nombre de la funcionalidad en las betas. En semver
+	// «beta» va antes que «rc», así que una beta queda siempre por debajo de las
+	// candidatas de su versión, se llame como se llame la funcionalidad.
+	betaPrefix = "beta."
+)
 
-// versionRe admite solo las formas que publicamos: vX.Y.Z y vX.Y.Z-<nombre>.N. Es más
-// estricto que semver a propósito, para que una errata no llegue a ser un tag.
-var versionRe = regexp.MustCompile(`^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(?:-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([1-9]\d{0,5}))?$`)
+// reservedNames no valen como nombre de funcionalidad: feat y hotfix son prefijos de
+// rama, y rc y beta darían versiones que se confunden con otras (v1.2.0-beta.rc.1).
+var reservedNames = []string{"feat", "hotfix", rcName, "beta"}
+
+// versionRe admite solo las formas que publicamos: vX.Y.Z, vX.Y.Z-rc.N y
+// vX.Y.Z-beta.<feature>.N. Es más estricto que semver a propósito, para que una errata
+// no llegue a ser un tag.
+var versionRe = regexp.MustCompile(`^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(?:-(rc|beta\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([1-9]\d{0,5}))?$`)
 
 // version es un tag ya interpretado. Name y N van vacíos en una versión final.
 type version struct {
 	Major, Minor, Patch int
-	// Name es el sufijo: «rc» en una candidata, el nombre de la funcionalidad en una beta.
+	// Name es «rc» en una candidata y el nombre de la funcionalidad en una beta, sin el
+	// «beta.» de delante: es también el de su rama padre.
 	Name string
 	N    int
 }
@@ -27,24 +40,28 @@ type version struct {
 func parseVersion(s string) (version, error) {
 	m := versionRe.FindStringSubmatch(s)
 	if m == nil {
-		return version{}, fmt.Errorf("«%s» no es una versión válida: usa vX.Y.Z, vX.Y.Z-rc.N o vX.Y.Z-<feature>.N", s)
+		return version{}, fmt.Errorf("«%s» no es una versión válida: usa vX.Y.Z, vX.Y.Z-rc.N o vX.Y.Z-beta.<feature>.N", s)
 	}
 	// La expresión regular ya garantiza que son números y que caben.
 	num := func(s string) int { n, _ := strconv.Atoi(s); return n }
-	v := version{Major: num(m[1]), Minor: num(m[2]), Patch: num(m[3]), Name: m[4], N: num(m[5])}
-	if v.Name == "feat" || v.Name == "hotfix" {
-		return version{}, fmt.Errorf("«%s» no vale como nombre de funcionalidad: es un prefijo de rama reservado", v.Name)
+	name, beta := strings.CutPrefix(m[4], betaPrefix)
+	if beta && slices.Contains(reservedNames, name) {
+		return version{}, fmt.Errorf("«%s» no vale como nombre de funcionalidad: está reservado", name)
 	}
-	return v, nil
+	return version{Major: num(m[1]), Minor: num(m[2]), Patch: num(m[3]), Name: name, N: num(m[5])}, nil
 }
 
 // String devuelve el tag tal cual se publica.
 func (v version) String() string {
 	s := fmt.Sprintf("v%d.%d.%d", v.Major, v.Minor, v.Patch)
-	if v.Name != "" {
-		s += fmt.Sprintf("-%s.%d", v.Name, v.N)
+	switch {
+	case v.final():
+		return s
+	case v.candidate():
+		return fmt.Sprintf("%s-%s.%d", s, rcName, v.N)
+	default:
+		return fmt.Sprintf("%s-%s%s.%d", s, betaPrefix, v.Name, v.N)
 	}
-	return s
 }
 
 // final dice si es una versión final (sin sufijo).
@@ -61,7 +78,8 @@ func (v version) base() version {
 	return version{Major: v.Major, Minor: v.Minor, Patch: v.Patch}
 }
 
-// compare ordena versiones como semver: una con sufijo va antes que su final.
+// compare ordena versiones como semver: primero las betas, luego las candidatas y al
+// final la versión final.
 func compare(a, b version) int {
 	if c := cmp.Or(cmp.Compare(a.Major, b.Major), cmp.Compare(a.Minor, b.Minor), cmp.Compare(a.Patch, b.Patch)); c != 0 {
 		return c
@@ -72,6 +90,10 @@ func compare(a, b version) int {
 	case a.final():
 		return 1
 	case b.final():
+		return -1
+	case a.candidate() && !b.candidate():
+		return 1
+	case b.candidate() && !a.candidate():
 		return -1
 	}
 	return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.N, b.N))

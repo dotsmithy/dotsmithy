@@ -2,9 +2,9 @@
 #
 # Se lanza a mano con la versión, y de ella sale lo demás:
 #
-#   vX.Y.Z            final o parche, desde main (o desde el PR de un hotfix, si se da)
-#   vX.Y.Z-rc.N       candidata, desde main
-#   vX.Y.Z-<feature>.N  beta, desde <feature>/main
+#   vX.Y.Z                   final o parche, desde main (o desde el PR de un hotfix, si se da)
+#   vX.Y.Z-rc.N              candidata, desde main
+#   vX.Y.Z-beta.<feature>.N  beta, desde <feature>/main
 #
 # Comprueba que la versión cuadra, enseña qué entra, pasa los tests sobre ese commit y
 # espera la aprobación del entorno «release». Solo entonces pone el tag, que es lo que
@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión: v1.1.0, v1.1.0-rc.1 (candidata) o v1.1.0-<feature>.1 (beta)"
+        description: "Versión: v1.1.0, v1.1.0-rc.1 (candidata) o v1.1.0-beta.<feature>.1 (beta)"
         required: true
         type: string
       hotfix_pr:
