@@ -38,9 +38,9 @@ func newStatusCmd() *cobra.Command {
 		Args:  noArgs,
 		Long: `status te cuenta cómo está montada esta máquina: qué perfil tiene, qué
 máquina es, qué valor toma en cada dimensión, qué capas forman su pila y dónde
-está el contenido. Si el contenido es un repo git, también la rama, si tienes
-cambios sin commitear y si hay commits sin subir (según lo que sabe tu repo
-local: no hace fetch). No toca nada.
+está el contenido. Si el contenido es un repo git, también la rama, en qué commit
+está, si tienes cambios sin commitear y si hay commits sin subir (según lo que
+sabe tu repo local: no hace fetch). No toca nada.
 
 Con --format eliges la salida: text (por defecto) para leerla tú; env, con
 líneas VAR=valor listas para hacer «source» en bash (DOTS_PROFILE, DOTS_MACHINE,
@@ -89,6 +89,11 @@ type statusParam struct {
 // statusGit es el estado del contenido como repo git.
 type statusGit struct {
 	Branch string `json:"branch"`
+	// Commit es el hash completo del commit en el que está el contenido; vacío si el
+	// repo aún no tiene ninguno. En texto se enseña abreviado.
+	Commit string `json:"commit"`
+	// Date es el día de ese commit (AAAA-MM-DD); vacío si no hay commit.
+	Date string `json:"date"`
 	// Changes es el número de ficheros con cambios sin commitear (incluidos los
 	// nuevos sin seguimiento).
 	Changes int `json:"changes"`
@@ -161,7 +166,12 @@ func collectStatus(profile, contentDir string) (*statusInfo, error) {
 // contenido. Lo que git no pueda decir (ej. no hay upstream) se queda vacío, sin
 // fallar: status es informativo.
 func gitStatus(dir string) *statusGit {
-	g := &statusGit{Branch: gitOutput(dir, "rev-parse", "--abbrev-ref", "HEAD")}
+	g := &statusGit{
+		Branch: gitOutput(dir, "rev-parse", "--abbrev-ref", "HEAD"),
+		Commit: gitOutput(dir, "rev-parse", "--verify", "--quiet", "HEAD"),
+		// Sin la firma, que se colaría en la salida con log.showSignature activado.
+		Date: gitOutput(dir, "log", "-1", "--no-show-signature", "--format=%cs"),
+	}
 	if porcelain := gitOutput(dir, "status", "--porcelain"); porcelain != "" {
 		g.Changes = len(strings.Split(porcelain, "\n"))
 	}
@@ -205,6 +215,9 @@ func writeStatusText(w io.Writer, info *statusInfo) {
 		return
 	}
 	parts := []string{"rama " + info.Git.Branch}
+	if info.Git.Commit != "" {
+		parts = append(parts, fmt.Sprintf("commit %s (%s)", shortCommit(info.Git.Commit), info.Git.Date))
+	}
 	if info.Git.Changes == 0 {
 		parts = append(parts, "sin cambios")
 	} else {
@@ -219,6 +232,14 @@ func writeStatusText(w io.Writer, info *statusInfo) {
 		parts = append(parts, "todo subido a "+info.Git.Upstream)
 	}
 	line("git", strings.Join(parts, " · "))
+}
+
+// shortCommit abrevia un hash a 7 caracteres, como hace git.
+func shortCommit(hash string) string {
+	if len(hash) > 7 {
+		return hash[:7]
+	}
+	return hash
 }
 
 // writeStatusEnv escribe líneas VAR=valor que se pueden cargar con «source» en

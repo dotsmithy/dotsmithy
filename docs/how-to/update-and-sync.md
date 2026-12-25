@@ -101,7 +101,7 @@ dotsmithy 1.0.0
   capas       shared → ux/desktop → machines/laptop
   contenido   /home/tu/.local/share/dots/content
   remoto      git@github.com:tu-usuario/mis-dots.git
-  git         rama main · 1 fichero(s) con cambios sin commitear · todo subido a origin/main
+  git         rama main · commit 3f9c2ab (2026-03-14) · 1 fichero(s) con cambios sin commitear · todo subido a origin/main
 ```
 
 > [!TIP]
