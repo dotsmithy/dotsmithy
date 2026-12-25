@@ -50,7 +50,7 @@ git -C "$R" add .
 git -C "$R" -c user.email=t@e -c user.name=t commit -q -m init
 
 dots init --profile vm --remote "$R"
-[ -d "$HOME/.local/share/dots/content/.git" ] || fail "no se clonó el contenido en su sitio"
+[ -d "$HOME/.local/share/dotsmithy/content/.git" ] || fail "no se clonó el contenido en su sitio"
 [ -L "$HOME/.dots-bootstrap" ] || fail "no se enlazó el dotfile del contenido clonado"
 
 echo "OK: en una máquina sin git, init lo instala, enseña el error real del clone y clona."

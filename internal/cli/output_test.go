@@ -86,7 +86,7 @@ func TestChooseIcons(t *testing.T) {
 // countLogs cuenta los logs que hay en el XDG_STATE_HOME del test.
 func countLogs(t *testing.T) int {
 	t.Helper()
-	logs, err := filepath.Glob(filepath.Join(os.Getenv("XDG_STATE_HOME"), "dots", "logs", "*.log"))
+	logs, err := filepath.Glob(filepath.Join(os.Getenv("XDG_STATE_HOME"), "dotsmithy", "logs", "*.log"))
 	if err != nil {
 		t.Fatal(err)
 	}

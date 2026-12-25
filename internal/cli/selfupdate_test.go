@@ -187,7 +187,7 @@ func TestSelfUpdateInstallsTheLatest(t *testing.T) {
 	target := installFake(t, "1.0.0")
 	u := testUpdater(t, api, target, "1.0.0")
 	// Ni sin init ni con el estado roto se deja de poder actualizar.
-	state := filepath.Join(os.Getenv("XDG_STATE_HOME"), "dots", "state.yaml")
+	state := filepath.Join(os.Getenv("XDG_STATE_HOME"), "dotsmithy", "state.yaml")
 	if err := os.MkdirAll(filepath.Dir(state), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestSelfUpdateInstallsTheLatest(t *testing.T) {
 	wantText(t, out, "listo: v1.0.0 → v1.2.0")
 	wantText(t, out, "dots update")
 
-	logs, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_STATE_HOME"), "dots", "logs", "*-self-update.log"))
+	logs, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_STATE_HOME"), "dotsmithy", "logs", "*-self-update.log"))
 	if len(logs) != 1 {
 		t.Fatalf("quiero un log, hay %v", logs)
 	}

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"go.kreikol.dev/dotsmithy/internal/config"
-	"go.kreikol.dev/dotsmithy/internal/state"
+	"go.kreikol.dev/dotsmithy/internal/dirs"
 	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
@@ -80,7 +80,7 @@ func chooseIcons(cfg config.Config) (string, error) {
 
 // logDir es dónde van los logs. Vacío, y por tanto sin log, si no se sabe el HOME.
 func logDir() string {
-	dir, err := state.Dir()
+	dir, err := dirs.State()
 	if err != nil {
 		return ""
 	}

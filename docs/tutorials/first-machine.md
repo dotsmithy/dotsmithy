@@ -100,7 +100,7 @@ preguntar en el próximo `dots update`.
 Mientras trabaja, te va contando por qué fase va, y al final te enseña un resumen de
 todas. Es esto, en orden:
 
-1. **Clona tu contenido** en `~/.local/share/dots/content` y apunta el perfil, para
+1. **Clona tu contenido** en `~/.local/share/dotsmithy/content` y apunta el perfil, para
    que el resto de comandos ya lo sepan.
 2. **Enlaza tus dotfiles**: cada fichero de `home/` de tus capas pasa a ser un
    symlink en tu `$HOME`.
@@ -126,7 +126,7 @@ Mira de dónde sale:
 
 ```console
 $ ls -l ~/.bashrc.d/10-dotsmithy-welcome.sh
-lrwxrwxrwx. 1 tu tu 79 ... /home/tu/.bashrc.d/10-dotsmithy-welcome.sh -> /home/tu/.local/share/dots/content/shared/home/.bashrc.d/10-dotsmithy-welcome.sh
+lrwxrwxrwx. 1 tu tu 79 ... /home/tu/.bashrc.d/10-dotsmithy-welcome.sh -> /home/tu/.local/share/dotsmithy/content/shared/home/.bashrc.d/10-dotsmithy-welcome.sh
 ```
 
 Es un **symlink** al fichero de tu repo. Lo mismo con la config de tmux o los
@@ -150,7 +150,7 @@ dots add dnf ripgrep
 instala. Ahora guárdalo en tu repo:
 
 ```sh
-cd ~/.local/share/dots/content
+cd ~/.local/share/dotsmithy/content
 git add machines/laptop/packages/dnf.txt
 git commit -m "Añade ripgrep"
 git push

@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"go.kreikol.dev/dotsmithy/internal/dirs"
 	"go.kreikol.dev/dotsmithy/internal/state"
 	"go.kreikol.dev/dotsmithy/internal/ui"
 )
@@ -194,17 +195,21 @@ func obtainContent(ph *ui.Phase, remote, branch, contentDir string) (obtained, e
 }
 
 // defaultContentDir es dónde init clona el contenido por defecto:
-// $XDG_DATA_HOME/dots/content (o ~/.local/share/dots/content).
+// ~/.local/share/dotsmithy/content. Si ya hay uno donde lo clonaba la v1.0 y ninguno en
+// el sitio nuevo, se queda con ese: puede tener cambios sin subir, y los symlinks
+// apuntan ahí.
 func defaultContentDir() (string, error) {
-	dir := os.Getenv("XDG_DATA_HOME")
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("no he podido averiguar tu HOME: %w", err)
-		}
-		dir = filepath.Join(home, ".local", "share")
+	data, err := dirs.Data()
+	if err != nil {
+		return "", err
 	}
-	return filepath.Join(dir, "dots", "content"), nil
+	dir := filepath.Join(data, "content")
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		if old, err := dirs.LegacyData(); err == nil && isGitRepo(filepath.Join(old, "content")) {
+			return filepath.Join(old, "content"), nil
+		}
+	}
+	return dir, nil
 }
 
 // isGitRepo indica si dir contiene un repo git (tiene un .git).

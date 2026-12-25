@@ -61,7 +61,7 @@ func TestInitDryRunNoTocaDisco(t *testing.T) {
 	content := writeMinimalContent(t)
 	home, xdg := runInit(t, true, "--profile", "laptop", "--content", content)
 
-	if _, err := os.Stat(filepath.Join(xdg, "dots", "state.yaml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(xdg, "dotsmithy", "state.yaml")); !os.IsNotExist(err) {
 		t.Error("en dry-run NO debería escribirse el estado")
 	}
 	if _, err := os.Lstat(filepath.Join(home, ".bashrc")); !os.IsNotExist(err) {
@@ -74,7 +74,7 @@ func TestInitAplicaYGuardaEstado(t *testing.T) {
 	home, xdg := runInit(t, false, "--profile", "laptop", "--content", content)
 
 	// Estado escrito con el perfil correcto.
-	data, err := os.ReadFile(filepath.Join(xdg, "dots", "state.yaml"))
+	data, err := os.ReadFile(filepath.Join(xdg, "dotsmithy", "state.yaml"))
 	if err != nil {
 		t.Fatalf("debería haberse escrito el estado: %v", err)
 	}
@@ -94,10 +94,34 @@ func TestDefaultContentDirRespetaXDG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(tmp, "dots", "content")
+	want := filepath.Join(tmp, "dotsmithy", "content")
 	if got != want {
 		t.Errorf("defaultContentDir: quiero %q, tengo %q", want, got)
 	}
+}
+
+func TestDefaultContentDirKeepsLegacyClone(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", tmp)
+	old, current := filepath.Join(tmp, "dots", "content"), filepath.Join(tmp, "dotsmithy", "content")
+	want := func(want string) {
+		t.Helper()
+		if got, err := defaultContentDir(); err != nil || got != want {
+			t.Errorf("quiero %q, tengo %q (%v)", want, got, err)
+		}
+	}
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want(current) // lo que hay en el antiguo no es un repo
+	if err := os.Mkdir(filepath.Join(old, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want(old)
+	if err := os.MkdirAll(current, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want(current) // con los dos, manda el nuevo
 }
 
 func TestCloneOrReuseReutilizaRepoExistente(t *testing.T) {
