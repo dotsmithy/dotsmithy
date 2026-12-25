@@ -197,6 +197,7 @@ func TestStatusGit(t *testing.T) {
 	saveStatusState(t, content, "")
 	git(t, content, "init", "-q", "-b", "main")
 	git(t, content, "add", ".")
+	t.Setenv("GIT_COMMITTER_DATE", "2026-03-14T12:00:00")
 	git(t, content, "commit", "-q", "-m", "inicio")
 
 	gitLine := func() string {
@@ -220,12 +221,12 @@ func TestStatusGit(t *testing.T) {
 		want  string
 	}{
 		{"limpio y sin upstream", func() {},
-			"rama main · sin cambios · sin rama remota configurada"},
+			"rama main · commit <hash> (2026-03-14) · sin cambios · sin rama remota configurada"},
 		{"con un fichero nuevo", func() {
 			if err := os.WriteFile(filepath.Join(content, "nuevo"), []byte("x"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-		}, "rama main · 1 fichero(s) con cambios sin commitear · sin rama remota configurada"},
+		}, "rama main · commit <hash> (2026-03-14) · 1 fichero(s) con cambios sin commitear · sin rama remota configurada"},
 		{"subido al remoto", func() {
 			remote := filepath.Join(t.TempDir(), "remote.git")
 			git(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
@@ -233,19 +234,47 @@ func TestStatusGit(t *testing.T) {
 			git(t, content, "commit", "-q", "-m", "nuevo")
 			git(t, content, "remote", "add", "origin", remote)
 			git(t, content, "push", "-q", "-u", "origin", "main")
-		}, "rama main · sin cambios · todo subido a origin/main"},
+		}, "rama main · commit <hash> (2026-03-14) · sin cambios · todo subido a origin/main"},
 		{"con un commit sin subir", func() {
 			if err := os.WriteFile(filepath.Join(content, "otro"), []byte("y"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			git(t, content, "add", ".")
 			git(t, content, "commit", "-q", "-m", "otro")
-		}, "rama main · sin cambios · 1 commit(s) sin subir a origin/main"},
+		}, "rama main · commit <hash> (2026-03-14) · sin cambios · 1 commit(s) sin subir a origin/main"},
 	}
 	for _, s := range steps {
 		s.setup()
-		if got := gitLine(); got != s.want {
-			t.Errorf("%s:\n tengo %q\nquiero %q", s.name, got, s.want)
+		// El hash cambia en cada paso: tiene que ser siempre el del último commit.
+		want := strings.Replace(s.want, "<hash>", gitOutput(content, "rev-parse", "HEAD")[:7], 1)
+		if got := gitLine(); got != want {
+			t.Errorf("%s:\n tengo %q\nquiero %q", s.name, got, want)
 		}
+	}
+
+	// En JSON, el hash va completo.
+	out, err := runStatus(t, "--format", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"commit": "` + gitOutput(content, "rev-parse", "HEAD") + `"`, `"date": "2026-03-14"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("falta %s en el JSON:\n%s", want, out)
+		}
+	}
+}
+
+func TestStatusGitWithoutCommits(t *testing.T) {
+	isolateStatus(t)
+	content := writeStatusContent(t)
+	saveStatusState(t, content, "")
+	git(t, content, "init", "-q", "-b", "main")
+
+	out, err := runStatus(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "commit ") {
+		t.Errorf("sin commits no debería enseñar ninguno:\n%s", out)
 	}
 }

@@ -6,9 +6,9 @@ Enseña el perfil, las capas y el contenido de esta máquina (solo lectura).
 
 status te cuenta cómo está montada esta máquina: qué perfil tiene, qué
 máquina es, qué valor toma en cada dimensión, qué capas forman su pila y dónde
-está el contenido. Si el contenido es un repo git, también la rama, si tienes
-cambios sin commitear y si hay commits sin subir (según lo que sabe tu repo
-local: no hace fetch). No toca nada.
+está el contenido. Si el contenido es un repo git, también la rama, en qué commit
+está, si tienes cambios sin commitear y si hay commits sin subir (según lo que
+sabe tu repo local: no hace fetch). No toca nada.
 
 Con --format eliges la salida: text (por defecto) para leerla tú; env, con
 líneas VAR=valor listas para hacer «source» en bash (DOTS_PROFILE, DOTS_MACHINE,
