@@ -12,7 +12,7 @@ En tu repo de contenido, cada máquina tiene su carpeta en `machines/`, aunque d
 momento esté vacía:
 
 ```sh
-cd ~/.local/share/dots/content
+cd ~/.local/share/dotsmithy/content
 mkdir -p machines/portatil
 touch machines/portatil/.gitkeep
 ```

@@ -1,6 +1,6 @@
 // Paquete config: preferencias de quien usa dots en esta máquina.
 //
-// Viven en ~/.config/dots/config.yaml, aparte del estado (state.yaml): el estado
+// Viven en ~/.config/dotsmithy/config.yaml, aparte del estado (state.yaml): el estado
 // lo gestiona el motor y no se toca, y esto en cambio se puede editar a mano. Un
 // campo que no se conoce se ignora, para que un motor más antiguo no se pare por
 // una preferencia más nueva.
@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 
 	"gopkg.in/yaml.v3"
+
+	"go.kreikol.dev/dotsmithy/internal/dirs"
 )
 
 // Valores de Icons.
@@ -40,14 +42,13 @@ func (c Config) ShowBar() bool { return c.Bar == nil || *c.Bar }
 // ValidIcons indica si v es un valor de Icons que se conoce.
 func ValidIcons(v string) bool { return v == IconsEmoji || v == IconsSymbols }
 
-// Path es la ruta de las preferencias: $XDG_CONFIG_HOME/dots/config.yaml (o
-// ~/.config/dots/config.yaml).
+// Path es la ruta de las preferencias: ~/.config/dotsmithy/config.yaml.
 func Path() (string, error) {
-	dir, err := os.UserConfigDir()
+	dir, err := dirs.Config()
 	if err != nil {
-		return "", fmt.Errorf("no he podido averiguar tu directorio de config: %w", err)
+		return "", err
 	}
-	return filepath.Join(dir, "dots", "config.yaml"), nil
+	return filepath.Join(dir, "config.yaml"), nil
 }
 
 // Load lee las preferencias. Que no exista el fichero es lo normal: devuelve las

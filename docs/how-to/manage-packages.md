@@ -30,7 +30,7 @@ nada.
 Después, guarda el cambio en el repo:
 
 ```sh
-cd ~/.local/share/dots/content
+cd ~/.local/share/dotsmithy/content
 git add . && git commit -m "Añade ripgrep y fzf" && git push
 ```
 

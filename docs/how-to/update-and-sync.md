@@ -9,7 +9,7 @@ Tu contenido es un repo git normal. Cuando cambias un dotfile (o `dots add`
 apunta un paquete), el cambio queda en el repo; súbelo como siempre:
 
 ```sh
-cd ~/.local/share/dots/content
+cd ~/.local/share/dotsmithy/content
 git status
 git add .
 git commit -m "Cambia los alias de git"
@@ -73,11 +73,11 @@ De lo que ya estaba al día solo ves cuántos son. Para ver la lista, añade
 `NO_COLOR=1 dots update`.
 
 > [!TIP]
-> ¿Prefieres emojis? Pon `icons: emoji` en `~/.config/dots/config.yaml`. Ahí también
+> ¿Prefieres emojis? Pon `icons: emoji` en `~/.config/dotsmithy/config.yaml`. Ahí también
 > puedes quitar la barra, con `bar: false`
 > ([todas las preferencias](../reference/content-layout.md#tus-preferencias-configyaml)).
 
-Cada `dots update` deja además un log en `~/.local/state/dots/logs/`. Si algo falla o
+Cada `dots update` deja además un log en `~/.local/state/dotsmithy/logs/`. Si algo falla o
 hay avisos, `dots` te dice cuál es
 ([qué lleva el log](../reference/content-layout.md#el-log)).
 
@@ -102,7 +102,7 @@ Máquina
   capas       shared → ux/desktop → machines/laptop
 
 Contenido
-  carpeta     ~/.local/share/dots/content
+  carpeta     ~/.local/share/dotsmithy/content
   remoto      git@github.com:tu-usuario/mis-dots.git
   versión     main · 3f9c2ab (2026-03-14)
   ! 1 fichero con cambios sin commitear

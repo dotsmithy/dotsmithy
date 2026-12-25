@@ -26,13 +26,13 @@ Dentro de cada capa, la carpeta `home/` es un espejo de tu `$HOME`: el fichero v
 en la misma ruta relativa que tiene en tu `$HOME`.
 
 ```sh
-cd ~/.local/share/dots/content
+cd ~/.local/share/dotsmithy/content
 mkdir -p shared/home/.config
 mv ~/.config/starship.toml shared/home/.config/starship.toml
 ```
 
 > [!TIP]
-> `~/.local/share/dots/content` es donde `dots init --remote` clona tu contenido.
+> `~/.local/share/dotsmithy/content` es donde `dots init --remote` clona tu contenido.
 > Si lo tienes en otro sitio (lo inicializaste con `--content`), usa esa ruta.
 
 Muévelo, no lo copies. Si dejas el original en su sitio, `dots` no lo pisa y se
@@ -48,7 +48,7 @@ dry-run: te enseño lo que haría, sin tocar nada.
 
 Enlaces
   · perfil "laptop" (capas: shared, ux/desktop, machines/laptop)
-  + /home/tu/.config/starship.toml -> /home/tu/.local/share/dots/content/shared/home/.config/starship.toml
+  + /home/tu/.config/starship.toml -> /home/tu/.local/share/dotsmithy/content/shared/home/.config/starship.toml
   = 3 ya al día
 
 dry-run: no he tocado nada (enlazaría 1, 3 ya al día).
@@ -82,7 +82,7 @@ El original se queda al lado como `starship.toml.dots-bak`, por si acaso.
 ## 4. Guárdalo en el repo
 
 ```sh
-cd ~/.local/share/dots/content
+cd ~/.local/share/dotsmithy/content
 git add shared/home/.config/starship.toml
 git commit -m "Añade la config de starship"
 git push

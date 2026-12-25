@@ -30,6 +30,7 @@ Y dentro de `internal/`:
 | `hooks` | Ejecuta los hooks de cada capa |
 | `externals` | Trae los recursos externos y los mantiene al día |
 | `state` | Guarda qué perfil y qué contenido usa esta máquina |
+| `dirs` | Dice en qué carpetas deja `dots` sus cosas, según XDG |
 | `config` | Lee las preferencias de quien usa `dots` en esta máquina: iconos y barra |
 | `selfupdate` | Busca, baja y comprueba las versiones publicadas, y sustituye el propio `dots` |
 | `version` | Qué versiones hay (finales, candidatas y betas) y cómo se ordenan. Lo usa también `tools/release` |

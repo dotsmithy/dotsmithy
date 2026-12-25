@@ -46,7 +46,7 @@ func TestDefaultPathRespetaXDG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(tmp, "dots", "state.yaml")
+	want := filepath.Join(tmp, "dotsmithy", "state.yaml")
 	if got != want {
 		t.Errorf("DefaultPath: quiero %q, tengo %q", want, got)
 	}
@@ -145,6 +145,9 @@ func TestMigrateDefault(t *testing.T) {
 	}
 	if exists(old) {
 		t.Error("el antiguo debería haberse quitado")
+	}
+	if exists(filepath.Dir(old)) {
+		t.Error("su carpeta se ha quedado vacía y debería haberse quitado")
 	}
 	if _, moved, err := MigrateDefault(); moved || err != nil {
 		t.Errorf("la segunda vez no hay nada que mover: moved=%v err=%v", moved, err)

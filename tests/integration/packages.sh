@@ -63,11 +63,11 @@ git -C /tmp/ext-remote -c user.email=t@e -c user.name=t commit -q -m init
 echo ">> init --dry-run no toca nada (ni instala, ni estado, ni hooks)"
 dots init --profile laptop --content "$C" --dry-run
 if rpm -q tree >/dev/null 2>&1; then fail "dry-run NO debería instalar tree"; fi
-if [ -e "$HOME/.local/state/dots/state.yaml" ]; then fail "dry-run NO debería escribir el estado"; fi
+if [ -e "$HOME/.local/state/dotsmithy/state.yaml" ]; then fail "dry-run NO debería escribir el estado"; fi
 if [ -e "$HOME/.dots-postlink" ]; then fail "dry-run NO debería ejecutar hooks"; fi
 if [ -e /etc/dotsmithy.conf ]; then fail "dry-run NO debería tocar /etc"; fi
 if [ -e /tmp/ext-dest ]; then fail "dry-run NO debería traer externals"; fi
-if [ -e "$HOME/.local/state/dots/logs" ]; then fail "dry-run NO debería dejar log"; fi
+if [ -e "$HOME/.local/state/dotsmithy/logs" ]; then fail "dry-run NO debería dejar log"; fi
 
 echo ">> init instala los paquetes declarados y dispara los hooks"
 dots init --profile laptop --content "$C"
@@ -76,7 +76,7 @@ rpm -q tree >/dev/null 2>&1 || fail "tree no quedó instalado tras init"
 [ -f "$HOME/.dots-postinit" ] || fail "el hook post-init no se ejecutó"
 
 echo ">> init deja un log, con lo que escribe dnf (aquí no hay terminal)"
-log="$(echo "$HOME"/.local/state/dots/logs/*-init.log)"
+log="$(echo "$HOME"/.local/state/dotsmithy/logs/*-init.log)"
 [ "$(stat -c %a "$log")" = "600" ] || fail "el log solo debería leerlo su dueño: $log"
 grep -q "Installing" "$log" || fail "falta en el log la salida de dnf: $(cat "$log")"
 grep -q "listo: máquina montada" "$log" || fail "falta en el log la línea final: $(cat "$log")"
