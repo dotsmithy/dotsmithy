@@ -102,11 +102,14 @@ func (l *logFile) close() {
 }
 
 // shortPath acorta la ruta del log con ~ para los mensajes.
-func (l *logFile) shortPath() string {
+func (l *logFile) shortPath() string { return ShortPath(l.path) }
+
+// ShortPath escribe con ~ una ruta que está dentro del HOME, para que se lea mejor.
+func ShortPath(path string) string {
 	if home, err := os.UserHomeDir(); err == nil {
-		if rest, ok := strings.CutPrefix(l.path, home+"/"); ok {
+		if rest, ok := strings.CutPrefix(path, home+"/"); ok {
 			return "~/" + rest
 		}
 	}
-	return l.path
+	return path
 }

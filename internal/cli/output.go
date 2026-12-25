@@ -31,17 +31,7 @@ func newPrinter() *ui.Printer {
 // usa ninguno.
 func startRun(opts ui.Options, profile string) *ui.Run {
 	p := newPrinter()
-	cfg, err := config.Load()
-	if err != nil {
-		p.Warn(err.Error())
-	}
-	icons, err := chooseIcons(cfg)
-	if err != nil {
-		p.Warn(err.Error())
-	}
-	if icons == config.IconsEmoji {
-		p.UseEmoji()
-	}
+	cfg := applyPreferences(p)
 	if !opts.DryRun {
 		opts.Bar = cfg.ShowBar()
 		if !commandsWithoutLog[opts.Command] {
@@ -53,6 +43,23 @@ func startRun(opts ui.Options, profile string) *ui.Run {
 		opts.LogInfo += fmt.Sprintf(", perfil %q", profile)
 	}
 	return p.Start(opts)
+}
+
+// applyPreferences lee las preferencias de esta máquina y le pone a p los iconos
+// elegidos. Si algo está mal, avisa y sigue con lo de por defecto.
+func applyPreferences(p *ui.Printer) config.Config {
+	cfg, err := config.Load()
+	if err != nil {
+		p.Warn(err.Error())
+	}
+	icons, err := chooseIcons(cfg)
+	if err != nil {
+		p.Warn(err.Error())
+	}
+	if icons == config.IconsEmoji {
+		p.UseEmoji()
+	}
+	return cfg
 }
 
 // chooseIcons decide los iconos: manda DOTS_ICONS y luego config.yaml. Si no se ha
