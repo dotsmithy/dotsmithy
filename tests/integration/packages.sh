@@ -63,7 +63,7 @@ git -C /tmp/ext-remote -c user.email=t@e -c user.name=t commit -q -m init
 echo ">> init --dry-run no toca nada (ni instala, ni estado, ni hooks)"
 dots init --profile laptop --content "$C" --dry-run
 if rpm -q tree >/dev/null 2>&1; then fail "dry-run NO debería instalar tree"; fi
-if [ -e "$HOME/.config/dots/state.yaml" ]; then fail "dry-run NO debería escribir el estado"; fi
+if [ -e "$HOME/.local/state/dots/state.yaml" ]; then fail "dry-run NO debería escribir el estado"; fi
 if [ -e "$HOME/.dots-postlink" ]; then fail "dry-run NO debería ejecutar hooks"; fi
 if [ -e /etc/dotsmithy.conf ]; then fail "dry-run NO debería tocar /etc"; fi
 if [ -e /tmp/ext-dest ]; then fail "dry-run NO debería traer externals"; fi

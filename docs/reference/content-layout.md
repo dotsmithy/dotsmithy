@@ -137,10 +137,15 @@ No es parte de tu contenido, pero viene bien saberlo:
 | Qué | Dónde |
 | --- | --- |
 | El contenido, si lo clonó `dots init --remote` | `~/.local/share/dots/content` (respeta `XDG_DATA_HOME`) |
-| El estado local (perfil y ruta del contenido) | `~/.config/dots/state.yaml` (respeta `XDG_CONFIG_HOME`) |
+| El estado local (perfil y ruta del contenido) | `~/.local/state/dots/state.yaml` (respeta `XDG_STATE_HOME`) |
 | Tus preferencias (iconos y barra) | `~/.config/dots/config.yaml` (respeta `XDG_CONFIG_HOME`) |
 | El log de cada ejecución, los 20 últimos | `~/.local/state/dots/logs/` (respeta `XDG_STATE_HOME`) |
 | Respaldos de `dots link --backup` | Junto al original, como `<fichero>.dots-bak` |
+
+> [!NOTE]
+> Hasta la `v1.0`, el estado local estaba en `~/.config/dots/state.yaml`. `dots update` lo
+> mueve solo. Si un script tuyo lo leía, usa mejor `dots status --format env`, que no
+> depende de dónde esté.
 
 ### Tus preferencias: `config.yaml`
 

@@ -34,12 +34,13 @@ func writeMinimalContent(t *testing.T) string {
 }
 
 // runInit ejecuta el comando init con los args dados, aislando HOME y XDG en
-// directorios temporales. Devuelve (homeDir, xdgConfigDir) para las asserts.
+// directorios temporales. Devuelve (homeDir, xdgStateDir) para las asserts.
 func runInit(t *testing.T, dry bool, args ...string) (string, string) {
 	t.Helper()
 	home, xdg := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", xdg)
 
 	// dryRun es un flag global (lo pone la raíz); en el test lo fijamos a mano.
 	old := dryRun

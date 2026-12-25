@@ -36,6 +36,7 @@ func updateContent(t *testing.T, content string) (string, error) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	cmd := newUpdateCmd()
 	cmd.SetArgs([]string{"--profile", "laptop", "--content", content})
 	cmd.SetOut(io.Discard)

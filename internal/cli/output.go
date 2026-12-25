@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.kreikol.dev/dotsmithy/internal/config"
+	"go.kreikol.dev/dotsmithy/internal/state"
 	"go.kreikol.dev/dotsmithy/internal/ui"
 )
 
@@ -70,18 +71,13 @@ func chooseIcons(cfg config.Config) (string, error) {
 	return config.IconsSymbols, err
 }
 
-// logDir es dónde van los logs: $XDG_STATE_HOME/dots/logs (o
-// ~/.local/state/dots/logs). Vacío, y por tanto sin log, si no se sabe el HOME.
+// logDir es dónde van los logs. Vacío, y por tanto sin log, si no se sabe el HOME.
 func logDir() string {
-	dir := os.Getenv("XDG_STATE_HOME")
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		dir = filepath.Join(home, ".local", "state")
+	dir, err := state.Dir()
+	if err != nil {
+		return ""
 	}
-	return filepath.Join(dir, "dots", "logs")
+	return filepath.Join(dir, "logs")
 }
 
 // askIcons enseña una muestra y pregunta si se ven bien los emojis, solo si nadie
