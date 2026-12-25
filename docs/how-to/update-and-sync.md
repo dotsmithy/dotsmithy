@@ -123,23 +123,77 @@ dots link --dry-run
 
 ## Actualizar el propio dots
 
-`dots update` actualiza tu contenido, no el motor. Para pasar a una versión nueva
-de `dots`, vuelve a lanzar el instalador:
+`dots update` actualiza tu contenido, no el motor. Para pasar a la última versión de
+`dots`:
+
+```sh
+dots self update
+```
+
+```text
+Versión de dots
+  · tienes la v1.1.0 y la última es la v1.2.0
+  · bajando dotsmithy_1.2.0_linux_amd64.tar.gz
+  ✓ checksum comprobado
+  ✓ la versión nueva arranca bien
+  ~ /home/tu/.local/bin/dots actualizado
+  · para aplicar tu contenido con la versión nueva: dots update
+
+listo: v1.1.0 → v1.2.0, en 3,4 s.
+```
+
+Antes de cambiar nada comprueba que la descarga ha llegado bien y que la versión nueva
+arranca. Si algo falla, te quedas con el `dots` que tenías. Tu perfil y tu contenido no
+se tocan: después, un `dots update` deja la máquina al día con el motor nuevo.
+
+Para ver qué versión instalaría, sin bajar nada, añade `--dry-run`.
+
+> [!NOTE]
+> `dots self update` existe desde la versión 1.1.0. Si tienes la 1.0.0, la primera vez usa
+> [el instalador](#con-el-instalador).
+
+### Probar una candidata o una beta
+
+Las candidatas (`v1.2.0-rc.1`) son versiones casi listas, y las betas
+(`v1.2.0-beta.<nombre>.1`), funcionalidades todavía en desarrollo. Hay que pedirlas por
+su nombre:
+
+```sh
+dots self update v1.2.0-rc.1
+```
+
+A partir de ahí, `dots self update` te pregunta antes de instalar nada, y lo que te
+propone depende de lo que tengas:
+
+| Tienes | Te propone |
+| --- | --- |
+| Una versión final | No pregunta: instala la última final |
+| Una candidata | Una final más nueva o, si no la hay, otra candidata |
+| Una beta | Solo otra beta de la misma funcionalidad |
+
+Para salir de una beta, pide la versión a la que quieras pasar:
+`dots self update v1.2.0`.
+
+### Con el instalador
+
+También puedes volver a lanzar el instalador, que hace las mismas comprobaciones de la
+descarga y sustituye el `dots` que tengas en `~/.local/bin`:
 
 ```sh
 curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh | bash
 ```
 
-Antes de instalar, comprueba que la descarga ha llegado bien. Si no, se para y te
-quedas con el `dots` que tenías.
+Lo necesitas si tu `dots` no arranca, si lo has compilado a mano o para **bajar a una
+versión anterior**, que `dots self update` no hace. La versión se le pasa en
+`DOTS_VERSION`:
 
-Como ya lo tienes instalado, sustituye el binario y te dice de qué versión a qué
-versión has pasado. Tu perfil y tu contenido no se tocan. Después, un
-`dots update` deja la máquina al día con el motor nuevo.
+```sh
+curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh | DOTS_VERSION=v1.1.0 bash
+```
 
-> [!TIP]
-> Para instalar una versión concreta, pásala en `DOTS_VERSION`:
-> `curl … | DOTS_VERSION=v1.0.0 bash`.
+> [!WARNING]
+> Un `dots` más antiguo puede no entender el estado que ha guardado uno más nuevo. Baja
+> de versión solo si sabes que lo necesitas.
 
 ## Ver también
 

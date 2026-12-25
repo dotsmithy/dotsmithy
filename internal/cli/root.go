@@ -71,6 +71,7 @@ func init() {
 		newInitCmd(),
 		newLinkCmd(),
 		newUpdateCmd(),
+		newSelfCmd(),
 		newAddCmd(),
 		newSyncCmd(),
 		newExternalsCmd(),

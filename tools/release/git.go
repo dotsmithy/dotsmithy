@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"go.kreikol.dev/dotsmithy/internal/version"
 )
 
 // gitRepo lanza git sobre un repo local.
@@ -75,13 +77,13 @@ func (g gitRepo) commits(from, to string) ([]commit, error) {
 //     anterior de su misma funcionalidad o la final anterior. Las de otras no cuentan.
 //
 // Si no hay ninguna, es el primer commit del repo.
-func previousRef(g gitRepo, v version, sha string) (string, error) {
+func previousRef(g gitRepo, v version.Version, sha string) (string, error) {
 	tags, err := g.lines("tag", "--list", "v*", "--merged", sha)
 	if err != nil {
 		return "", err
 	}
-	prev, ok := highest(parseTags(tags), func(t version) bool {
-		return compare(t, v) < 0 && (t.final() || t.Name == v.Name)
+	prev, ok := version.Highest(version.ParseTags(tags), func(t version.Version) bool {
+		return version.Compare(t, v) < 0 && (t.Final() || t.Name == v.Name)
 	})
 	if ok {
 		return prev.String(), nil

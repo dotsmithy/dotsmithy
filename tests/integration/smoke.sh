@@ -17,7 +17,7 @@ command -v ds >/dev/null 2>&1 || fail "«ds» (atajo) no está en el PATH"
 
 # 3) --help arranca y lista los comandos de la v1.
 help_out="$(dots --help)"
-for c in init link update add sync externals; do
+for c in init link update self add sync externals; do
 	grep -q -- "$c" <<<"$help_out" || fail "«dots --help» no menciona el comando «$c»"
 done
 

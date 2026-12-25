@@ -14,6 +14,10 @@
 # Va en cada Release con el nombre install.sh, y la gente se baja el de la última.
 # script/install.sh es solo un lanzador que lleva hasta él.
 #
+# OJO: las reglas para elegir, bajar y comprobar el paquete están también en Go, en
+# internal/selfupdate (es lo que usa «dots self update»). Si cambias una aquí, cámbiala
+# allí y añade el caso al test de paridad (internal/cli/selfupdate_parity_test.go).
+#
 # Uso típico (una línea, en una Fedora recién puesta):
 #   curl -fsSL https://github.com/dotsmithy/dotsmithy/releases/latest/download/install.sh | bash
 # Y luego:

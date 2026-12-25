@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -92,7 +93,11 @@ func TestLogLimpiaSoloLosSuyos(t *testing.T) {
 	}
 	touch("0000-notas.log") // no es de dots: ni se toca ni cuenta
 	for i := range keepLogs + 5 {
-		touch(fmt.Sprintf("2026-01-01_0000%02d-update.log", i))
+		command := "update"
+		if i%2 == 0 {
+			command = "self-update" // con guion también es de dots
+		}
+		touch(fmt.Sprintf("2026-01-01_0000%02d-%s.log", i, command))
 	}
 	now := func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }
 	for range 2 { // dos en el mismo segundo no se pisan
@@ -112,7 +117,7 @@ func TestLogLimpiaSoloLosSuyos(t *testing.T) {
 			t.Errorf("debería seguir %s", name)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "2026-01-01_000006-update.log")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, "2026-01-01_000006-self-update.log")); err == nil {
 		t.Error("los más antiguos deberían haberse borrado")
 	}
 }
@@ -185,5 +190,42 @@ func TestCanEmoji(t *testing.T) {
 		if got := CanEmoji(); got != c.want {
 			t.Errorf("%+v: tengo %v", c, got)
 		}
+	}
+}
+
+// Al cortar con Ctrl+C no se ejecutan los defer: OnInterrupt es la ocasión de limpiar. Se
+// prueba en otro proceso, porque acaba con él.
+func TestOnInterrupt(t *testing.T) {
+	const fileVar = "DOTS_TEST_INTERRUPT_FILE"
+	if path := os.Getenv(fileVar); path != "" {
+		p, _, _ := fakePrinter(false)
+		p.Start(Options{Command: "dots self update", Phases: names("x"), OnInterrupt: func() { _ = os.Remove(path) }})
+		_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+		time.Sleep(10 * time.Second)
+		os.Exit(0) // no debería llegar
+	}
+
+	path := filepath.Join(t.TempDir(), "temporal")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestOnInterrupt$")
+	cmd.Env = append(os.Environ(), fileVar+"="+path)
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGINT {
+		t.Errorf("debería acabar por la propia señal; tengo %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("no ha limpiado antes de salir")
+	}
+}
+
+func TestLogDeUnSubcomandoDeGrupo(t *testing.T) {
+	dir := t.TempDir()
+	p, _, _ := fakePrinter(false)
+	_ = p.Start(Options{Command: "dots self update", Phases: names("x"), LogDir: dir}).Finish(nil)
+	if logs := readLogs(t, dir); len(logs) != 1 || !strings.HasSuffix(logs[0], "-self-update.log") || !logName.MatchString(filepath.Base(logs[0])) {
+		t.Errorf("no se puede confundir con uno de «dots update»; tengo %v", logs)
 	}
 }

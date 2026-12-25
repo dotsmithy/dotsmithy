@@ -104,6 +104,10 @@ type Options struct {
 	LogDir  string // dónde dejar el log (vacío: sin log)
 	LogInfo string // con qué se ha lanzado, para la cabecera del log
 	Bar     bool   // barra fija con la fase en curso, si la terminal puede
+
+	// OnInterrupt se llama si cortan el comando (Ctrl+C), antes de salir: es la ocasión de
+	// borrar temporales, porque los defer ya no se ejecutan.
+	OnInterrupt func()
 }
 
 // Run es la ejecución de un comando. Con una sola fase no hay numeración ni tabla
@@ -129,8 +133,10 @@ func (p *Printer) Start(opts Options) *Run {
 		r.phases = append(r.phases, &Phase{run: r, name: name, counts: map[State]int{}})
 	}
 	if opts.LogDir != "" {
-		// El nombre lleva solo el subcomando: «dots update» -> update.
-		log, err := openLog(opts.LogDir, opts.Command[strings.LastIndex(opts.Command, " ")+1:], p.now)
+		// El nombre lleva solo el subcomando: «dots update» -> update, «dots self update» ->
+		// self-update.
+		name := strings.ReplaceAll(strings.TrimPrefix(opts.Command, "dots "), " ", "-")
+		log, err := openLog(opts.LogDir, name, p.now)
 		if err != nil {
 			p.Warn(fmt.Sprintf("no he podido crear el log, sigo sin él: %v", err))
 		}
@@ -153,7 +159,7 @@ func (p *Printer) Start(opts Options) *Run {
 // watchSignals recoloca la barra al cambiar el tamaño de la ventana y, si cortan el
 // comando (Ctrl+C), deja la terminal en su sitio y lo apunta en el log antes de salir.
 func (r *Run) watchSignals() {
-	if r.bar == nil && r.p.log == nil {
+	if r.bar == nil && r.p.log == nil && r.opts.OnInterrupt == nil {
 		return
 	}
 	r.signals = make(chan os.Signal, 4)
@@ -172,6 +178,9 @@ func (r *Run) watchSignals() {
 				continue
 			}
 			r.bar.stop()
+			if r.opts.OnInterrupt != nil {
+				r.opts.OnInterrupt()
+			}
 			r.p.note(func(stream) string { return fmt.Sprintf("\ncortado a medias (%v)\n", sig) })
 			// Se sale por la propia señal, como si nadie la hubiera capturado: quien
 			// lanzó dots ve lo mismo que siempre.

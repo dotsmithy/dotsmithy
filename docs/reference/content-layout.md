@@ -157,7 +157,7 @@ sobre el fichero.
 
 ### El log
 
-Lo dejan `init`, `update`, `link`, `add` y `externals`, salvo con `--dry-run`. Lleva lo
+Lo dejan `init`, `update`, `link`, `add`, `externals` y `self update`, salvo con `--dry-run`. Lleva lo
 mismo que cuenta `dots` en la terminal, con la hora en cada línea y la lista completa
 de lo que ya estaba al día.
 

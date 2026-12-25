@@ -26,7 +26,8 @@ func newPrinter() *ui.Printer {
 
 // startRun empieza un comando que aplica algo, con las preferencias de esta máquina
 // (iconos y barra) y su log. Con --dry-run no hay log (no se toca nada) ni barra (no
-// se lanza nada que tarde).
+// se lanza nada que tarde). profile es para la cabecera del log; vacío si el comando no
+// usa ninguno.
 func startRun(opts ui.Options, profile string) *ui.Run {
 	p := newPrinter()
 	cfg, err := config.Load()
@@ -46,7 +47,10 @@ func startRun(opts ui.Options, profile string) *ui.Run {
 			opts.LogDir = logDir()
 		}
 	}
-	opts.LogInfo = fmt.Sprintf("dots %s, perfil %q", version, profile)
+	opts.LogInfo = "dots " + version
+	if profile != "" {
+		opts.LogInfo += fmt.Sprintf(", perfil %q", profile)
+	}
 	return p.Start(opts)
 }
 

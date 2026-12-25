@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"go.kreikol.dev/dotsmithy/internal/version"
 )
 
 // Ramas y prefijos del flujo de trabajo.
@@ -18,7 +20,7 @@ const (
 // releasePaths es lo que decide cómo se publica. Un hotfix que sale solo no lo puede
 // tocar: al poner el tag se ejecutaría su propia versión, con permiso para publicar y
 // firmar. Esos cambios van por main.
-var releasePaths = []string{".github", ".goreleaser.yaml", "tools/release"}
+var releasePaths = []string{".github", ".goreleaser.yaml", "tools/release", "internal/version"}
 
 var (
 	featRe     = regexp.MustCompile(`^feat(\(.+\))?!?:`)
@@ -38,7 +40,7 @@ type request struct {
 
 // plan es una versión que se puede publicar, con lo que hay que saber para aprobarla.
 type plan struct {
-	Version  version
+	Version  version.Version
 	Source   string // de dónde sale: main, una rama padre o un hotfix
 	SHA      string // commit exacto que se publica
 	PR       int    // PR del hotfix que sale solo; 0 si no lo es
@@ -56,7 +58,7 @@ type warning struct {
 // buildPlan hace todas las comprobaciones. Si algo no cuadra devuelve un error, y no se
 // llega ni a pedir la aprobación.
 func buildPlan(req request, g gitRepo, gh github) (plan, error) {
-	v, err := parseVersion(req.Version)
+	v, err := version.Parse(req.Version)
 	if err != nil {
 		return plan{}, err
 	}
@@ -73,7 +75,7 @@ func buildPlan(req request, g gitRepo, gh github) (plan, error) {
 	switch {
 	case req.PR != "":
 		err = p.fromHotfix(req.PR, last, hasLast, g, gh)
-	case v.final() || v.candidate():
+	case v.Final() || v.Candidate():
 		p.Source = "main"
 		p.SHA, err = g.commitOf(req.Main)
 		if err != nil {
@@ -99,7 +101,7 @@ func buildPlan(req request, g gitRepo, gh github) (plan, error) {
 	if err := p.checkChanges(g); err != nil {
 		return plan{}, err
 	}
-	if v.final() {
+	if v.Final() {
 		if err := p.checkBoard(gh); err != nil {
 			return plan{}, err
 		}
@@ -109,21 +111,21 @@ func buildPlan(req request, g gitRepo, gh github) (plan, error) {
 
 // checkNext comprueba que la versión no existe y que es una de las que tocan ahora.
 // Devuelve la última versión final publicada, si hay alguna.
-func checkNext(v version, tags []string) (last version, hasLast bool, err error) {
+func checkNext(v version.Version, tags []string) (last version.Version, hasLast bool, err error) {
 	if slices.Contains(tags, v.String()) {
 		return last, false, fmt.Errorf("«%s» ya existe, y una versión publicada no se toca: saca otra", v)
 	}
-	vs := parseTags(tags)
-	last, hasLast = highest(vs, version.final)
+	vs := version.ParseTags(tags)
+	last, hasLast = version.Highest(vs, version.Version.Final)
 	if hasLast {
-		next := nextVersions(last)
-		if !slices.Contains(next, v.base()) {
+		next := version.Next(last)
+		if !slices.Contains(next, v.Base()) {
 			return last, true, fmt.Errorf("«%s» no puede ir después de «%s», la última publicada: ahora tocaría %s, %s o %s", v, last, next[0], next[1], next[2])
 		}
 	}
-	if !v.final() {
-		same := func(t version) bool { return t.base() == v.base() && t.Name == v.Name }
-		if prev, ok := highest(vs, same); ok && v.N < prev.N {
+	if !v.Final() {
+		same := func(t version.Version) bool { return t.Base() == v.Base() && t.Name == v.Name }
+		if prev, ok := version.Highest(vs, same); ok && v.N < prev.N {
 			return last, hasLast, fmt.Errorf("«%s» es anterior a «%s», que ya está publicada", v, prev)
 		}
 	}
@@ -132,7 +134,7 @@ func checkNext(v version, tags []string) (last version, hasLast bool, err error)
 
 // fromHotfix elige el commit de un hotfix que sale solo: el de la rama del PR, no la
 // mezcla con main. Comprueba que sale de la última versión y que no trae nada más.
-func (p *plan) fromHotfix(pr string, last version, hasLast bool, g gitRepo, gh github) error {
+func (p *plan) fromHotfix(pr string, last version.Version, hasLast bool, g gitRepo, gh github) error {
 	number, err := strconv.Atoi(strings.TrimPrefix(pr, "#"))
 	if err != nil || number <= 0 {
 		return fmt.Errorf("«%s» no es un número de PR", pr)
@@ -140,7 +142,7 @@ func (p *plan) fromHotfix(pr string, last version, hasLast bool, g gitRepo, gh g
 	if !hasLast {
 		return errors.New("todavía no hay ninguna versión publicada que arreglar")
 	}
-	if want := nextVersions(last)[0]; p.Version != want {
+	if want := version.Next(last)[0]; p.Version != want {
 		return fmt.Errorf("un hotfix que sale solo es siempre el siguiente parche: tendría que ser «%s», no «%s»", want, p.Version)
 	}
 
@@ -203,7 +205,7 @@ func (p *plan) fromHotfix(pr string, last version, hasLast bool, g gitRepo, gh g
 // checkChanges mira si los cambios cuadran con el número de versión.
 func (p *plan) checkChanges(g gitRepo) error {
 	if len(p.Commits) == 0 {
-		if p.Version.final() {
+		if p.Version.Final() {
 			return fmt.Errorf("no hay ningún cambio desde «%s»: no hay nada que publicar", p.Previous)
 		}
 		p.warn(fmt.Sprintf("No hay ningún cambio desde %s.", p.Previous))
@@ -211,7 +213,7 @@ func (p *plan) checkChanges(g gitRepo) error {
 
 	// Lo que trae la versión se cuenta desde la última final, no desde la candidata
 	// anterior: un feat de la rc.1 sigue estando en la rc.2.
-	since, err := previousRef(g, p.Version.base(), p.SHA)
+	since, err := previousRef(g, p.Version.Base(), p.SHA)
 	if err != nil {
 		return err
 	}
@@ -219,7 +221,7 @@ func (p *plan) checkChanges(g gitRepo) error {
 	if err != nil {
 		return err
 	}
-	if p.Version.patch() {
+	if p.Version.IsPatch() {
 		if feats := subjects(all, commit.feature); len(feats) > 0 {
 			return fmt.Errorf("«%s» es un parche, pero trae funcionalidades nuevas: %s", p.Version, strings.Join(feats, "; "))
 		}
@@ -235,7 +237,7 @@ func (p *plan) checkChanges(g gitRepo) error {
 // checkBoard avisa de lo que queda pendiente en GitHub al sacar una versión final.
 func (p *plan) checkBoard(gh github) error {
 	// Los parches no llevan milestone.
-	if !p.Version.patch() {
+	if !p.Version.IsPatch() {
 		title := fmt.Sprintf("v%d.%d", p.Version.Major, p.Version.Minor)
 		items, found, err := gh.openMilestoneItems(title)
 		if err != nil {

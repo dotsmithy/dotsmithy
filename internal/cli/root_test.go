@@ -6,10 +6,10 @@ import (
 )
 
 // TestRootHasV1Commands verifica que la raíz registra exactamente los comandos
-// de la CLI (los seis de la v1 más status). Es un smoke test del contrato de la
+// de la CLI (los seis de la v1, status y self). Es un smoke test del contrato de la
 // CLI: si alguien añade o quita un comando sin querer, salta aquí.
 func TestRootHasV1Commands(t *testing.T) {
-	want := []string{"add", "externals", "init", "link", "status", "sync", "update"}
+	want := []string{"add", "externals", "init", "link", "self", "status", "sync", "update"}
 
 	got := make([]string, 0, len(rootCmd.Commands()))
 	for _, c := range rootCmd.Commands() {

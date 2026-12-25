@@ -31,6 +31,8 @@ Y dentro de `internal/`:
 | `externals` | Trae los recursos externos y los mantiene al día |
 | `state` | Guarda qué perfil y qué contenido usa esta máquina |
 | `config` | Lee las preferencias de quien usa `dots` en esta máquina: iconos y barra |
+| `selfupdate` | Busca, baja y comprueba las versiones publicadas, y sustituye el propio `dots` |
+| `version` | Qué versiones hay (finales, candidatas y betas) y cómo se ordenan. Lo usa también `tools/release` |
 | `ui` | Escribe todo lo que cuenta `dots`: fases, avisos, resumen y color. Ningún otro paquete escribe en la terminal por su cuenta |
 
 Cada paquete cuenta lo suyo con más detalle en el comentario de cabecera, casi siempre
@@ -77,7 +79,7 @@ Dónde ponerlos:
 | --- | --- |
 | es lógica del motor (lo normal) | un `_test.go`, junto al código |
 | necesita una Fedora de verdad (`dnf`, `sudo`, `/etc`) | `tests/integration/` |
-| toca el instalador | `tests/shim/run.sh` |
+| toca el instalador | `tests/shim/run.sh` y, si cambia cómo elige o comprueba el paquete, también `internal/cli/selfupdate_parity_test.go` |
 
 Los de Go usan solo el paquete `testing`, sin librerías aparte, y trabajan en
 directorios temporales (`t.TempDir()`): un test nunca toca el `$HOME` de quien lo lanza.

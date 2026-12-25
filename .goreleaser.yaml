@@ -25,6 +25,11 @@ builds:
     ldflags:
       - -s -w -X go.kreikol.dev/dotsmithy/internal/cli.version={{ .Version }}
 
+# OJO: los nombres de los paquetes, el del binario que llevan dentro y el de
+# checksums.txt son un contrato. Los dots ya instalados los llevan escritos dentro para
+# actualizarse solos («dots self update»): si cambian, esos dots no encontrarán la versión
+# nueva y habrá que pasar por cada máquina con el instalador. Lo vigila
+# internal/selfupdate/contract_test.go.
 archives:
   - id: default
     formats:

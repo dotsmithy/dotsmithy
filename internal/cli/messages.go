@@ -17,6 +17,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -59,6 +60,8 @@ func localize(root *cobra.Command) {
 	// Distancia para sugerir comandos parecidos (la de cobra por defecto; él solo
 	// la fija en su propio mensaje de error, que ya no usamos).
 	root.SuggestionsMinimumDistance = 2
+	// OJO, es un contrato: antes de cambiarse por una versión nueva, los dots ya instalados
+	// le piden «--version» y esperan justo esto. Si cambia, no se podrán actualizar.
 	root.SetVersionTemplate("dots {{.Version}}\n")
 	root.SetFlagErrorFunc(flagError)
 
@@ -116,8 +119,24 @@ func subcommandArgs(cmd *cobra.Command, args []string) error {
 	msg := fmt.Sprintf("no conozco el comando %q", args[0])
 	if sugg := cmd.SuggestionsFor(args[0]); len(sugg) > 0 {
 		msg += fmt.Sprintf("; ¿querías decir «%s %s»?", cmd.CommandPath(), sugg[0])
+	} else if nested := nestedSuggestion(cmd, args[0]); nested != "" {
+		msg += fmt.Sprintf("; ¿querías decir «%s»?", nested)
 	}
 	return fmt.Errorf("%s%s", msg, helpHint(cmd))
+}
+
+// nestedSuggestion busca, un nivel más abajo, un comando que se ofrezca para lo que se ha
+// escrito (en su SuggestFor): cobra solo mira los hijos directos. Así, «dots upgrade»
+// lleva a «dots self update».
+func nestedSuggestion(cmd *cobra.Command, typed string) string {
+	for _, group := range cmd.Commands() {
+		for _, sub := range group.Commands() {
+			if slices.Contains(sub.SuggestFor, typed) {
+				return sub.CommandPath()
+			}
+		}
+	}
+	return ""
 }
 
 // flagError traduce los errores de pflag al parsear las opciones. pflag los da
